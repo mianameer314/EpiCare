@@ -1,0 +1,11 @@
+{
+  "python": "3.13.14 | packaged by Anaconda, Inc. | (main, Jun 17 2026, 20:04:52) [MSC v.1942 64 bit (AMD64)]",
+  "python_executable": "c:\\Users\\Hexagon\\anaconda3\\envs\\epilepsy\\python.exe",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "sentence_transformers": "6.0.0",
+  "torch": "2.12.1+cpu",
+  "numpy": "2.5.1",
+  "device": "cpu",
+  "chunks_sha256": "6d47ca1f9f2e1353c996ddae46011581bb6bed1d66e220771342f7b7cc21ced8",
+  "registry_sha256": "fbe38650cb7dbf25e261b2b92025fd132515f16ec62513d86ae11c24fb0e6e41"
+}

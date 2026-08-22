@@ -38,10 +38,13 @@ class ChatMessageCreate(StrictModel):
 
 
 class ChatSource(StrictModel):
-    """A single source citation for a chatbot answer."""
+    """Pipeline-owned trusted source metadata for a chatbot answer."""
 
+    source_id: str | None = None
+    organization: str | None = None
     title: str
-    snippet: str
+    url: str | None = None
+    snippet: str = ""
 
 
 class ChatMessageOut(StrictModel):

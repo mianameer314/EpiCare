@@ -103,8 +103,9 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
             # Execute request
             response = await call_next(request)
 
-            # Only cache successful or client-accepted responses (2xx and 4xx, but not 5xx)
-            if response.status_code < 500:
+            # Only cache deterministic, successful or permanent client errors (2xx, 3xx, 400, 404, 409, 422)
+            # NEVER cache transient errors (401 Unauthorized, 403 Forbidden, 429 Rate Limit, or 5xx)
+            if (200 <= response.status_code < 400) or response.status_code in (400, 404, 409, 422):
                 response_body = [section async for section in response.body_iterator]
                 body_bytes = b"".join(response_body)
 

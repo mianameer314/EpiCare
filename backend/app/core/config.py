@@ -129,6 +129,20 @@ class Settings(BaseSettings):
     GMAIL_REFRESH_TOKEN: str = ""
 
     # ==========================================================
+    # RAG Runtime Configuration
+    # ==========================================================
+    RAG_ENABLED: bool = True
+    RAG_ARTIFACT_ROOT: str = "rag/artifacts/retrieval/rag04_minilm_frozen_v1"
+    RAG_SOURCE_REGISTRY: str = "rag/source_registry/trusted_sources.csv"
+    RAG_LLM_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
+    RAG_LLM_BASE_URL: str = "https://api.openai.com/v1"
+    RAG_LLM_MODEL: str = "gpt-4o-mini"
+    RAG_ALLOW_REMOTE_PRIVATE_CONTEXT: bool = True
+    RAG_MAX_USER_TURNS: int = 8
+    RAG_MAX_USER_VISIBLE_SOURCES: int = 3
+
+    # ==========================================================
     # Admin diagnostics and Superuser
     # ==========================================================
     ADMIN_API_KEY: str = ""

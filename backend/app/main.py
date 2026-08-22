@@ -91,6 +91,13 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.error("vector_warmup_failed", extra={"error": str(exc)})
 
+    # Warm up RAG Frozen MiniLM index in background so first chat query is instant
+    try:
+        from app.services.rag_runtime.service import get_rag_runtime
+        asyncio.create_task(asyncio.to_thread(get_rag_runtime()._get_retriever))
+    except Exception as exc:
+        logger.warning("rag_warmup_failed", extra={"error": str(exc)})
+
     yield
 
     # Teardown with timeouts to prevent hanging on Ctrl+C (Windows / Uvicorn)

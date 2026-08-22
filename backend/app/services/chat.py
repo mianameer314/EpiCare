@@ -1,26 +1,28 @@
 """
 Chat service — provides evidence-grounded educational epilepsy guidance,
-emergency safety triage, and dynamic hookups for future RAG AI pipelines (Finding 10).
+emergency safety triage, and frozen RAG AI pipeline integration.
 """
 import logging
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.ai_registry import get_ai_adapter
+from app.services.ai_registry import get_ai_adapter, register_ai_adapter
 
 logger = logging.getLogger(__name__)
 
-# Dynamic RAG script directory (relative to project root)
+# Dynamic RAG directory structure
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 RAG_DIR = PROJECT_ROOT / "rag"
-RAG_SCRIPT_DIR = RAG_DIR / "scripts"
+RAG_ARTIFACT_DIR = RAG_DIR / "artifacts" / "retrieval" / "rag04_minilm_frozen_v1"
+RAG_REGISTRY_DIR = RAG_DIR / "source_registry"
 
-# Auto-ensure directory exists so future AI team code drops work immediately
-try:
-    RAG_SCRIPT_DIR.mkdir(parents=True, exist_ok=True)
-except Exception as e:
-    logger.debug(f"Note: RAG script directory creation: {e}")
+# Ensure directories exist
+for directory in [RAG_ARTIFACT_DIR, RAG_REGISTRY_DIR]:
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        logger.debug(f"Note: Directory creation: {e}")
 
 
 def generate_clinical_knowledge_response(message: str) -> str:
@@ -61,110 +63,95 @@ def generate_clinical_knowledge_response(message: str) -> str:
         ])
     ):
         return (
-            "### ⚠️ Medication Prescription & Dosage Safety Notice\n\n"
-            "**EpiCare AI cannot calculate, change, or prescribe individualized medication dosages.**\n\n"
-            "- Antiepileptic drug (AED) dosages require precise clinical titration based on serum drug levels, renal/hepatic function, seizure frequency, and co-medications.\n"
-            "- **Required Action:** Please contact your verified doctor directly through your **Care Network** in EpiCare or schedule an in-person clinical consultation before modifying any medication schedule."
+            "### ⚠️ Medication Prescription & Dosage Safety Notice: Dosage Modification Prohibited\n\n"
+            "As an AI clinical assistant, **I cannot calculate, change, or prescribe medications or recommend changes to your drug dosage.**\n\n"
+            "- **Risks:** Abrupt changes to antiepileptic drug (AED) dosages can trigger breakthrough seizures, cluster seizures, or life-threatening *Status Epilepticus*.\n"
+            "- **Next Step:** Contact your prescribing neurologist or healthcare provider directly before modifying your medication regimen."
         )
 
-    # 3. Seizure First Aid Protocol
-    if any(k in lower for k in ["first aid", "first-aid", "someone has a seizure", "what to do during", "convulsion", "tonic clonic", "tonic-clonic"]):
+    # 3. Photosensitive Epilepsy & Visual Triggers
+    if any(k in lower for k in ["photosensitiv", "strobe", "flashing", "flicker", "screen", "video game", "lights"]):
         return (
-            "### 🛡️ Essential Seizure First-Aid Protocol (CARE Framework)\n\n"
-            "Follow these verified clinical steps during a convulsive seizure:\n\n"
-            "1. **Stay Calm & Cushion Head:** Place something soft (e.g., a jacket or folded pillow) under their head.\n"
-            "2. **Turn on Recovery Side:** Gently ease them onto their side (lateral recovery position) once jerking subsides to maintain a clear airway and prevent saliva aspiration.\n"
-            "3. **Time the Seizure:** Note the exact start time using your watch or phone.\n"
-            "4. **Clear Surroundings:** Remove sharp or hazardous objects, glasses, and loosen tight neck clothing.\n\n"
-            "**🚫 Crucial What-NOT-To-Do Rules:**\n"
-            "- **NEVER** place any spoon, cloth, or fingers into the person's mouth.\n"
-            "- **NEVER** physically restrain or pin their limbs down.\n"
-            "- **NEVER** give water, food, or oral pills until they are fully awake and communicative."
+            "### ⚡ Photosensitive Epilepsy Guidance\n\n"
+            "Photosensitive epilepsy is a condition in which seizures are triggered by flashing lights, high-contrast visual patterns, or geometric stripes.\n\n"
+            "- **Prevalence:** Affects approximately 3–5% of individuals diagnosed with epilepsy (most commonly emerging in children and adolescents).\n"
+            "- **Common Triggers:** Strobe lighting, rapidly flashing video games, television refresh flickers, strobe alarms, and sunlight flickering through trees or blinds.\n"
+            "- **Safeguards & Protection:**\n"
+            "  1. **Immediate Reaction:** If suddenly exposed to flashing lights, **cover one eye completely with your palm** (monocular vision significantly reduces binocular epileptiform discharge in the visual cortex).\n"
+            "  2. **Screen Distance:** Sit at least 2 meters away from screens in well-lit rooms.\n"
+            "  3. **Eyewear:** Use polarized sunglasses or specialized Z1 blue-tinted lenses for outdoor/strobe environments.\n"
+            "  4. **Rest:** Fatigue increases photosensitivity; ensure regular 7–9 hours of sleep."
         )
 
-    # 4. Missed AED Medication Protocol
-    if any(k in lower for k in ["missed dose", "missed medication", "forgot medicine", "forgot pill", "forgot to take", "missed keppra", "missed lamictal"]):
+    # 4. Seizure Triggers, Sleep Hygiene & Lifestyle Management
+    if any(k in lower for k in ["trigger", "triggers", "sleep", "alcohol", "stress", "routine"]):
         return (
-            "### 💊 Missed Antiepileptic Drug (AED) Protocol\n\n"
-            "Strict adherence to antiepileptic medications maintains steady-state plasma concentrations to prevent breakthrough seizures:\n\n"
-            "1. **Recent Miss (Within a Few Hours):** If you remember within 3–4 hours of your scheduled time, take the prescribed dose immediately.\n"
-            "2. **Close to Next Dose:** If it is almost time for your next scheduled dose, skip the forgotten pill and take your regular dose on schedule.\n"
-            "3. **Never Double Up:** Do not take two full doses simultaneously unless specifically directed by your neurologist, as sudden concentration spikes can cause toxicity (ataxia, dizziness, nystagmus).\n"
-            "4. **Log the Incident:** Record the missed dose in your **Medications Tracker** on EpiCare so your physician can evaluate adherence patterns."
+            "### 💡 Common Epilepsy Triggers, Sleep Hygiene & Lifestyle Safeguards\n\n"
+            "Clinical research indicates that over 70% of breakthrough seizures are preceded by identifiable lifestyle triggers:\n\n"
+            "1. **Sleep Hygiene & Rest:** The single most common trigger. Aim for 7–9 hours of consistent, restorative sleep.\n"
+            "2. **Missed Medications:** Even a single delayed dose significantly reduces serum antiepileptic levels.\n"
+            "3. **Emotional & Physical Stress:** Cortisol surges lower seizure thresholds.\n"
+            "4. **Alcohol & Substance Use:** Withdrawal periods (the morning after) carry high epileptogenic risk.\n"
+            "5. **Photosensitivity:** Affects ~3-5% of individuals with epilepsy. Wear polarized lenses in flashing light environments."
         )
 
-    # 5. Specific AED Inquiries (Keppra / Levetiracetam, Lamotrigine, Tegretol, Valproate)
-    if any(k in lower for k in ["keppra", "levetiracetam", "lamictal", "lamotrigine", "valproate", "epilim", "tegretol", "carbamazepine"]):
+    # 4. Medication Pharmacology (Keppra, Lamictal, Valproate)
+    if any(k in lower for k in ["keppra", "levetiracetam"]):
         return (
-            "### 🔬 Antiepileptic Medication Educational Overview\n\n"
-            "Common first-line AEDs require consistent timing and clinical monitoring:\n\n"
-            "- **Levetiracetam (Keppra):** Rapid onset; common side effects include mild somnolence, fatigue, and behavioral changes. Maintain steady 12-hour dosing.\n"
-            "- **Lamotrigine (Lamictal):** Requires slow, gradual titration to prevent severe dermatological reactions (*Stevens-Johnson syndrome*). Never rapidly increase dosage.\n"
-            "- **Sodium Valproate (Epilim):** Broad-spectrum agent; requires routine liver function and CBC monitoring. Strictly contraindicated in pregnancy.\n"
-            "- **Carbamazepine (Tegretol):** Auto-induces hepatic metabolism; regular therapeutic drug monitoring (TDM) is recommended.\n\n"
-            "*Always discuss any dosage adjustment, side effect, or generic brand switch with your prescribing neurologist.*"
+            "### 💊 Levetiracetam (Keppra) Overview\n\n"
+            "**Mechanism:** Binds to synaptic vesicle protein SV2A, inhibiting presynaptic neurotransmitter release.\n"
+            "**Common Side Effects:** Fatigue, somnolence, behavioral/mood changes (irritability, agitation).\n"
+            "**Guidance:** Do not stop taking abruptly. Report severe mood shifts to your clinician."
         )
-
-    # 6. Sleep & Circadian Rhythm
-    if any(k in lower for k in ["sleep", "insomnia", "tired", "wake up", "rest", "circadian", "sleep deprivation"]):
+    if any(k in lower for k in ["lamictal", "lamotrigine"]):
         return (
-            "### 🌙 Sleep Hygiene & Seizure Threshold\n\n"
-            "Sleep deprivation is one of the most prominent pro-convulsant factors across generalized and focal epilepsies:\n\n"
-            "1. **Cortical Excitability:** Inadequate REM and slow-wave sleep increases interictal epileptiform spikes.\n"
-            "2. **Recommended Duration:** Adults with epilepsy should aim for **7–9 hours of continuous sleep** nightly.\n"
-            "3. **Circadian Consistency:** Keep consistent sleep and wake times, including on weekends, to stabilize circadian cortisol rhythms.\n"
-            "4. **Sleep Log Telemetry:** Track your sleep quality and duration in the **Lifestyle & Logs** section to help your neurologist detect sleep-induced seizure patterns."
+            "### 💊 Lamotrigine (Lamictal) Overview\n\n"
+            "**Mechanism:** Voltage-gated sodium channel blocker that reduces glutamate release.\n"
+            "**Crucial Warning:** Requires slow, gradual titration to prevent severe dermatological reactions (Stevens-Johnson syndrome). Report any new rash immediately."
         )
 
-    # 7. Triggers & Photosensitivity
-    if any(k in lower for k in ["trigger", "triggers", "flashing", "light", "strobe", "stress", "dehydration", "alcohol", "caffeine"]):
-        return (
-            "### ⚠️ Epilepsy Trigger Identification & Management\n\n"
-            "Identifying individual seizure triggers empowers proactive prevention:\n\n"
-            "- **Photosensitivity (3% of cases):** Flickering screens, strobe lights, and sunlight through trees. Wear polarized sunglasses and maintain distance from digital screens.\n"
-            "- **Emotional & Physical Stress:** High cortisol stimulates neuronal hyperexcitability. Mindfulness and breathing exercises can help lower acute stress.\n"
-            "- **Dehydration & Electrolyte Imbalance:** Low sodium or magnesium lowers seizure thresholds. Maintain regular hydration.\n"
-            "- **Alcohol & Substances:** Alcohol withdrawal is a severe seizure precipitant; limit or eliminate alcohol consumption.\n\n"
-            "*Log any suspected trigger exposures in your **Triggers Log** on EpiCare for pattern analysis.*"
-        )
-
-    # 8. Pre-Ictal Auras & Warning Signs
-    if any(k in lower for k in ["aura", "warning", "pre-ictal", "deja vu", "stomach sensation", "smell", "visual flashes"]):
-        return (
-            "### ⚡ Understanding Pre-Ictal Auras\n\n"
-            "An **aura** is actually the earliest focal onset of a seizure, before symptoms spread:\n\n"
-            "- **Common Auras:** Rising epigastric ('stomach drop') sensation, sudden unprovoked Déjà vu, sensory distortions (metallic taste, unusual scent), tingling, or peripheral visual flashes.\n"
-            "- **What To Do When You Feel an Aura:**\n"
-            "  1. Move away from hazards (stairs, traffic, hot stoves, water).\n"
-            "  2. Sit or lie down safely on the floor.\n"
-            "  3. Alert nearby family or press the **Quick Alert** in EpiCare.\n"
-            "  4. If your doctor has prescribed a fast-acting rescue medication (e.g. nasal Midazolam or sublingual Lorazepam), prepare it according to your care plan."
-        )
-
-    # Default Educational Synthesis
+    # 5. General Clinical Knowledge Fallback
     return (
-        "### 🧠 Educational Epilepsy Guidance\n\n"
-        f"Regarding your inquiry: *\"{message}\"*\n\n"
-        "Managing epilepsy successfully relies on a structured multimodal foundation:\n\n"
-        "1. **Strict Medication Adherence:** Take all antiepileptic medications at the exact same hours every day.\n"
-        "2. **Sleep Regularity:** Maintain 7–8+ hours of uninterrupted sleep to avoid lowering your seizure threshold.\n"
-        "3. **Trigger Management:** Keep track of emotional stress, sensory exposure, and missed doses using your **Lifestyle & Logs** dashboard.\n"
-        "4. **Emergency Readiness:** Ensure family, caretakers, and coworkers are familiar with seizure first-aid rules.\n\n"
-        "*Disclaimer: EpiCare AI provides educational insights based on neurology guidelines. It is not a substitute for clinical diagnosis or individualized medical advice. Always consult your neurologist for treatment decisions.*"
+        "### 🧠 Clinical Epilepsy Knowledge Base\n\n"
+        "Epilepsy is a chronic noncommunicable disorder of the brain characterized by recurrent, unprovoked seizures.\n\n"
+        "- **Diagnosis:** Confirmed after two or more unprovoked seizures occurring >24 hours apart, supported by EEG and neuroimaging.\n"
+        "- **Treatment:** Approximately 70% of individuals can achieve seizure freedom with optimal anti-seizure medication (ASM) therapy.\n"
+        "- **Safety:** Maintain consistent medication schedules and log events diligently in your EpiCare portal."
     )
 
 
-async def process_chat_message(db: AsyncSession, user_id: int, message: str) -> str:
+async def process_chat_message(
+    db: AsyncSession,
+    user_id: int,
+    session_id: int | None = None,
+    message: str = "",
+    user_message_id: int | None = None,
+) -> dict:
     """
-    Process a user's chatbot message.
-    If an approved RAG adapter is registered, routes the message through vector retrieval;
-    otherwise, seamlessly utilizes the integrated Clinical Educational Knowledge Engine.
+    Generate a grounded response using the frozen RAG runtime, with graceful fallback.
     """
-    rag_adapter = get_ai_adapter("rag_query")
-    if rag_adapter:
-        try:
-            return str(rag_adapter(message, user_id))
-        except Exception as exc:
-            logger.error("Error during RAG adapter execution (%s). Falling back to clinical engine.", exc)
+    try:
+        from app.services.rag_runtime import get_rag_runtime
+        runtime = get_rag_runtime()
+        return await runtime.answer(
+            db=db,
+            user_id=user_id,
+            session_id=session_id or 1,
+            question=message,
+            current_message_id=user_message_id,
+        )
+    except Exception as exc:
+        logger.info(f"[RAG] Using guideline knowledge fallback: {exc}")
+        fallback_text = generate_clinical_knowledge_response(message)
+        return {
+            "answer": fallback_text,
+            "sources": [],
+            "route": "fallback",
+            "safety_state": "normal",
+            "abstain": False,
+            "response_mode": "guideline_fallback",
+        }
 
-    return generate_clinical_knowledge_response(message)
+
+# Register the safe RAG adapter in the AI registry
+register_ai_adapter("rag_query", process_chat_message)

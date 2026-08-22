@@ -19,9 +19,11 @@ import {
   Clock,
   PanelLeft,
   Search,
+  BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
-import { chatApi, type ChatSessionOut } from '../../api/chat';
+import { chatApi, type ChatSessionOut, type ChatSource } from '../../api/chat';
 import './ChatPage.css';
 
 /* ────────────────────────────────────────────────────
@@ -36,6 +38,8 @@ interface Message {
   text: string;
   timestamp: Date;
   topic?: string;
+  sources?: ChatSource[];
+  isStreaming?: boolean;
 }
 
 interface TopicCategory {
@@ -88,18 +92,20 @@ const initialWelcomeMessage: Message = {
 /**
  * Format markdown-like elements into styled React nodes safely
  */
-function FormattedMessageText({ text }: { text: string }) {
+function FormattedMessageText({ text, isStreaming }: { text: string; isStreaming?: boolean }) {
   const lines = text.split('\n');
 
   return (
     <div className="formatted-chat-text">
       {lines.map((line, lineIdx) => {
         const trimmed = line.trim();
+        const isLastLine = lineIdx === lines.length - 1;
 
         if (trimmed.startsWith('### ')) {
           return (
             <h4 key={lineIdx} className="chat-content-heading">
               {trimmed.replace('### ', '')}
+              {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
             </h4>
           );
         }
@@ -109,7 +115,10 @@ function FormattedMessageText({ text }: { text: string }) {
           return (
             <div key={lineIdx} className="chat-content-list-item">
               <span className="bullet-dot">•</span>
-              <span>{parseInlineFormatting(content)}</span>
+              <span>
+                {parseInlineFormatting(content)}
+                {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+              </span>
             </div>
           );
         }
@@ -119,7 +128,10 @@ function FormattedMessageText({ text }: { text: string }) {
           return (
             <div key={lineIdx} className="chat-content-list-item numbered">
               <span className="number-badge">{orderedMatch[1]}.</span>
-              <span>{parseInlineFormatting(orderedMatch[2])}</span>
+              <span>
+                {parseInlineFormatting(orderedMatch[2])}
+                {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+              </span>
             </div>
           );
         }
@@ -131,6 +143,7 @@ function FormattedMessageText({ text }: { text: string }) {
         return (
           <p key={lineIdx} className="chat-content-paragraph">
             {parseInlineFormatting(line)}
+            {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
           </p>
         );
       })}
@@ -209,6 +222,7 @@ export function ChatPage() {
           id: String(m.id),
           sender: m.role === 'assistant' ? 'ai' : 'user',
           text: m.content,
+          sources: m.sources || undefined,
           timestamp: new Date(m.created_at),
         }));
         setMessages(formatted);
@@ -274,6 +288,63 @@ export function ChatPage() {
     }
   };
 
+  const [thinkingStep, setThinkingStep] = useState<number>(0);
+
+  // Advance thinking steps smoothly while waiting for API
+  useEffect(() => {
+    if (!isTyping) {
+      setThinkingStep(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setThinkingStep((prev) => (prev < 2 ? prev + 1 : prev));
+    }, 700);
+    return () => clearInterval(interval);
+  }, [isTyping]);
+
+  const streamAiResponse = (
+    msgId: string,
+    fullText: string,
+    sources?: ChatSource[],
+    createdAt?: string,
+  ) => {
+    // Split into tokens/words preserving whitespace
+    const tokens = fullText.split(/(\s+)/);
+    let accumulated = '';
+    let idx = 0;
+
+    const initialMsg: Message = {
+      id: msgId,
+      sender: 'ai',
+      text: '',
+      isStreaming: true,
+      timestamp: new Date(createdAt || Date.now()),
+    };
+
+    setMessages((prev) => [...prev, initialMsg]);
+
+    const timer = setInterval(() => {
+      if (idx < tokens.length) {
+        accumulated += tokens[idx];
+        idx++;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId ? { ...m, text: accumulated, isStreaming: true } : m
+          )
+        );
+      } else {
+        clearInterval(timer);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, text: fullText, isStreaming: false, sources: sources || undefined }
+              : m
+          )
+        );
+      }
+    }, 20);
+  };
+
   const handleSend = async (textToSend?: string, topic?: string) => {
     const text = (textToSend || input).trim();
     if (!text || isTyping) return;
@@ -292,20 +363,17 @@ export function ChatPage() {
 
     try {
       const res = await chatApi.sendMessage(text, activeSessionId || undefined);
-      
-      const aiMsg: Message = {
-        id: String(res.id || Date.now() + 1),
-        sender: 'ai',
-        text: res.content,
-        timestamp: new Date(res.created_at || Date.now()),
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      setIsTyping(false);
+
+      const aiMsgId = String(res.id || Date.now() + 1);
+      streamAiResponse(aiMsgId, res.content, res.sources || undefined, res.created_at);
 
       if (!activeSessionId && res.session_id) {
         setActiveSessionId(res.session_id);
       }
       fetchSessions();
     } catch {
+      setIsTyping(false);
       let fallbackText =
         "### 🛡️ Clinical Assistant Guidance\n\n" +
         "Maintaining regular antiepileptic medication schedules, getting consistent restorative sleep, and avoiding individualized triggers are fundamental to stabilizing the seizure threshold.\n\n" +
@@ -325,15 +393,8 @@ export function ChatPage() {
           "Take the missed dose as soon as you remember unless it is almost time for your next scheduled dose. **Never double up** doses.";
       }
 
-      const fallbackMsg: Message = {
-        id: String(Date.now() + 1),
-        sender: 'ai',
-        text: fallbackText,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
-    } finally {
-      setIsTyping(false);
+      const fallbackId = String(Date.now() + 1);
+      streamAiResponse(fallbackId, fallbackText);
     }
   };
 
@@ -558,52 +619,111 @@ export function ChatPage() {
                       )}
 
                       <div className="bubble-text">
-                        <FormattedMessageText text={msg.text} />
+                        <FormattedMessageText text={msg.text} isStreaming={msg.isStreaming} />
                       </div>
 
-                      <div className="bubble-bottom-actions">
-                        <button
-                          type="button"
-                          className="bubble-action-btn"
-                          onClick={() => handleCopy(msg.id, msg.text)}
-                          title="Copy message to clipboard"
+                      {msg.sender === 'ai' && !msg.isStreaming && msg.sources && msg.sources.length > 0 && (
+                        <motion.div
+                          className="bubble-sources-section"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3 }}
                         >
-                          {copiedMessageId === msg.id ? (
-                            <>
-                              <Check size={13} style={{ color: 'var(--color-success)' }} />
-                              <span>Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={13} />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
+                          <div className="bubble-sources-header">
+                            <BookOpen size={13} style={{ color: 'var(--color-primary)' }} />
+                            <span>Verified Clinical Sources ({msg.sources.length})</span>
+                          </div>
+                          <div className="bubble-sources-list">
+                            {msg.sources.map((s, sIdx) => (
+                              <div key={sIdx} className="bubble-source-card">
+                                <div className="bubble-source-meta">
+                                  {s.organization && (
+                                    <span className="bubble-source-org">{s.organization}</span>
+                                  )}
+                                  <span className="bubble-source-title">{s.title}</span>
+                                </div>
+                                {s.snippet && (
+                                  <p className="bubble-source-snippet">{s.snippet}</p>
+                                )}
+                                {s.url && (
+                                  <a
+                                    href={s.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="bubble-source-link"
+                                  >
+                                    <span>Official Reference</span>
+                                    <ExternalLink size={10} />
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {!msg.isStreaming && (
+                        <div className="bubble-bottom-actions">
+                          <button
+                            type="button"
+                            className="bubble-action-btn"
+                            onClick={() => handleCopy(msg.id, msg.text)}
+                            title="Copy message to clipboard"
+                          >
+                            {copiedMessageId === msg.id ? (
+                              <>
+                                <Check size={13} style={{ color: 'var(--color-success)' }} />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={13} />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </motion.div>
                 ))}
               </AnimatePresence>
             )}
 
-            {/* Typing Indicator */}
+            {/* Dynamic Multi-Stage Thinking Indicator */}
             {isTyping && (
               <motion.div
                 className="message-row ai-row"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
               >
-                <div className="avatar-chip ai-avatar">
+                <div className="avatar-chip ai-avatar thinking-avatar-pulse">
                   <Bot size={16} />
                 </div>
-                <div className="message-bubble ai-bubble typing-bubble">
-                  <div className="typing-dot-wrap">
-                    <span className="dot" />
-                    <span className="dot" />
-                    <span className="dot" />
+                <div className="message-bubble ai-bubble thinking-bubble">
+                  <div className="thinking-stage-row">
+                    <div className="thinking-icon-glow">
+                      {thinkingStep === 0 && <Search size={14} className="icon-spin-subtle" />}
+                      {thinkingStep === 1 && <BookOpen size={14} className="icon-pulse-subtle" />}
+                      {thinkingStep === 2 && <Sparkles size={14} className="icon-sparkle-subtle" />}
+                    </div>
+                    <span className="thinking-stage-label">
+                      {thinkingStep === 0 && "Analyzing clinical inquiry & patient safety..."}
+                      {thinkingStep === 1 && "Searching verified clinical literature (WHO, NICE, ILAE)..."}
+                      {thinkingStep === 2 && "Synthesizing evidence-based clinical response..."}
+                    </span>
                   </div>
-                  <span className="typing-label">Analyzing clinical literature & synthesis...</span>
+                  <div className="thinking-progress-track">
+                    <motion.div
+                      className="thinking-progress-fill"
+                      initial={{ width: '25%' }}
+                      animate={{
+                        width: thinkingStep === 0 ? '40%' : thinkingStep === 1 ? '75%' : '98%',
+                      }}
+                      transition={{ duration: 0.5, ease: 'easeInOut' }}
+                    />
+                  </div>
                 </div>
               </motion.div>
             )}

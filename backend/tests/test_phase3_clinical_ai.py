@@ -80,7 +80,7 @@ async def _create_user(client: TestClient, role: str = "PATIENT", prefix: str = 
 
 
 @pytest.mark.asyncio
-async def test_rag_ingestion_storage_and_deduplication():
+async def test_rag_ingestion_storage_and_deduplication(_prepare_database):
     """Finding 9: RAG document upload stores real bytes, computes SHA-256, and deduplicates."""
     doc_content = b"%PDF-1.5 Verified Clinical Epilepsy Research Paper Content"
     expected_hash = hashlib.sha256(doc_content).hexdigest()

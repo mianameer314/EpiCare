@@ -1,0 +1,505 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from .rag06_app_schema import EXPECTED_SCHEMA, FORBIDDEN_PRIVATE_CONTEXT_FIELDS
+
+
+def _read_env_value(path: Path, key: str) -> str | None:
+    if not path.exists():
+        return None
+    for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        if k.strip() == key:
+            value = v.strip().strip('"').strip("'")
+            return value or None
+    return None
+
+
+def resolve_database_url(
+    app_root: Path,
+    explicit_env: str = "EPICARE_RAG06_DATABASE_URL",
+) -> tuple[str, str]:
+    direct = os.environ.get(explicit_env)
+    if direct:
+        return normalize_asyncpg_url(direct), explicit_env
+
+    app_env = Path(app_root) / "backend" / ".env"
+    value = _read_env_value(app_env, "DATABASE_URL")
+    if value:
+        return normalize_asyncpg_url(value), str(app_env)
+
+    raise RuntimeError(
+        "No database URL available. Set EPICARE_RAG06_DATABASE_URL or ensure "
+        f"{app_env} contains DATABASE_URL."
+    )
+
+
+def normalize_asyncpg_url(url: str) -> str:
+    value = str(url).strip()
+    if value.startswith("postgresql+asyncpg://"):
+        return value
+    if value.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + value[len("postgresql://"):]
+    if value.startswith("postgres://"):
+        return "postgresql+asyncpg://" + value[len("postgres://"):]
+    raise RuntimeError("RAG-06 requires a PostgreSQL URL.")
+
+
+def safe_database_label(url: str) -> str:
+    u = make_url(url)
+    host = u.host or "unknown-host"
+    port = f":{u.port}" if u.port else ""
+    db = u.database or "unknown-db"
+    return f"{u.drivername}://{host}{port}/{db}"
+
+
+def infer_private_domain(question: str) -> str:
+    q = str(question).lower()
+
+    if any(x in q for x in ["blood pressure", "blood-pressure"]):
+        return "blood_pressure"
+    if any(x in q for x in ["mri", "magnetic resonance"]):
+        return "mri"
+
+    if any(x in q for x in [
+        "medication","medicine","drug","dose","pill","missed",
+        "taken","adherence","schedule"
+    ]):
+        return "medications"
+
+    if any(x in q for x in ["report","eeg report","latest eeg","prediction"]):
+        return "reports"
+
+    if any(x in q for x in ["sleep","slept","woke","hours of sleep"]):
+        return "sleep_logs"
+
+    if any(x in q for x in ["trigger","flashing light","stress trigger"]):
+        return "trigger_logs"
+
+    if any(x in q for x in [
+        "manual seizure","seizure log","seizures in my record",
+        "how many seizures"
+    ]):
+        return "manual_seizure_logs"
+
+    if any(x in q for x in [
+        "profile","known triggers","primary diagnosis","date of birth"
+    ]):
+        return "profile"
+
+    return "unknown"
+
+
+@dataclass
+class SchemaCheck:
+    table: str
+    exists: bool
+    expected_columns: list[str]
+    missing_columns: list[str]
+    pass_: bool
+
+
+class ReadOnlyPrivateContextAdapter:
+    def __init__(self, database_url: str, max_rows: int = 50):
+        self.database_url = normalize_asyncpg_url(database_url)
+        self.engine = create_async_engine(
+            self.database_url,
+            pool_pre_ping=True,
+            future=True,
+        )
+        self.max_rows = int(max_rows)
+
+    async def close(self):
+        await self.engine.dispose()
+
+    async def _readonly_connection(self):
+        conn = await self.engine.connect()
+        tx = await conn.begin()
+        await conn.execute(text("SET TRANSACTION READ ONLY"))
+        return conn, tx
+
+    async def schema_contract(self) -> list[SchemaCheck]:
+        conn, tx = await self._readonly_connection()
+        try:
+            result = []
+            for table, expected in EXPECTED_SCHEMA.items():
+                def inspect_table(sync_conn):
+                    insp = inspect(sync_conn)
+                    exists = insp.has_table(table)
+                    cols = set()
+                    if exists:
+                        cols = {c["name"] for c in insp.get_columns(table)}
+                    return exists, cols
+
+                exists, cols = await conn.run_sync(inspect_table)
+                missing = sorted(set(expected) - cols) if exists else sorted(expected)
+                result.append(
+                    SchemaCheck(
+                        table=table,
+                        exists=exists,
+                        expected_columns=sorted(expected),
+                        missing_columns=missing,
+                        pass_=bool(exists and not missing),
+                    )
+                )
+            return result
+        finally:
+            await tx.rollback()
+            await conn.close()
+
+    async def readonly_write_probe(self) -> bool:
+        """
+        PASS means a write attempt is blocked by the read-only transaction.
+        No committed mutation is possible.
+        """
+        conn, tx = await self._readonly_connection()
+        blocked = False
+        try:
+            try:
+                await conn.execute(
+                    text("UPDATE users SET id=id WHERE 1=0")
+                )
+            except Exception:
+                blocked = True
+            return blocked
+        finally:
+            try:
+                await tx.rollback()
+            finally:
+                await conn.close()
+
+    async def _fetch_all(self, sql: str, params: dict[str, Any]) -> list[dict]:
+        conn, tx = await self._readonly_connection()
+        try:
+            res = await conn.execute(text(sql), params)
+            return [dict(r) for r in res.mappings().all()]
+        finally:
+            await tx.rollback()
+            await conn.close()
+
+    async def _fetch_one(self, sql: str, params: dict[str, Any]) -> dict | None:
+        rows = await self._fetch_all(sql, params)
+        return rows[0] if rows else None
+
+    async def user_exists(self, user_id: int) -> bool:
+        row = await self._fetch_one(
+            "SELECT id FROM users WHERE id=:uid LIMIT 1",
+            {"uid": int(user_id)},
+        )
+        return row is not None
+
+    async def profile(self, user_id: int) -> dict:
+        row = await self._fetch_one(
+            """
+            SELECT
+                user_id,date_of_birth,gender,blood_type,city,
+                primary_diagnosis,known_triggers,notes,timezone
+            FROM patient_profiles
+            WHERE user_id=:uid
+            LIMIT 1
+            """,
+            {"uid": int(user_id)},
+        )
+        return {
+            "requested_domain":"profile",
+            "data_status":"available" if row else "missing_data",
+            "records":[row] if row else [],
+        }
+
+    async def medications(self, user_id: int, days: int = 14) -> dict:
+        uid = int(user_id)
+        since = datetime.now(timezone.utc) - timedelta(days=int(days))
+
+        meds = await self._fetch_all(
+            """
+            SELECT
+                id AS medication_id,name,generic_name,brand_name,dosage,
+                frequency,intake_timing,start_date,end_date,notes,is_active
+            FROM medications
+            WHERE user_id=:uid AND is_active=TRUE
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """,
+            {"uid":uid,"limit":self.max_rows},
+        )
+
+        logs = await self._fetch_all(
+            """
+            SELECT
+                ml.id AS medication_log_id,
+                ml.medication_id,
+                m.name AS medication_name,
+                ml.schedule_id,
+                ml.taken_at,
+                ml.status,
+                ml.dose_taken,
+                ml.notes
+            FROM medication_logs ml
+            JOIN medications m ON m.id=ml.medication_id
+            WHERE
+                ml.user_id=:uid
+                AND m.user_id=:uid
+                AND ml.taken_at>=:since
+            ORDER BY ml.taken_at DESC
+            LIMIT :limit
+            """,
+            {"uid":uid,"since":since,"limit":self.max_rows},
+        )
+
+        schedules = await self._fetch_all(
+            """
+            SELECT
+                ms.id AS schedule_id,
+                ms.medication_id,
+                m.name AS medication_name,
+                ms.scheduled_time,
+                ms.days_of_week,
+                ms.reminder_enabled
+            FROM medication_schedules ms
+            JOIN medications m ON m.id=ms.medication_id
+            WHERE m.user_id=:uid AND m.is_active=TRUE
+            ORDER BY ms.medication_id, ms.scheduled_time
+            LIMIT :limit
+            """,
+            {"uid":uid,"limit":self.max_rows},
+        )
+
+        available = bool(meds or logs or schedules)
+        return {
+            "requested_domain":"medications",
+            "data_status":"available" if available else "missing_data",
+            "active_medications":meds,
+            "recent_logs":logs,
+            "schedules":schedules,
+        }
+
+    async def latest_report(self, user_id: int) -> dict:
+        row = await self._fetch_one(
+            """
+            SELECT
+                ar.id AS report_id,
+                ar.report_json,
+                ar.model_version AS report_model_version,
+                ar.status AS report_status,
+                ar.created_at AS report_created_at,
+                p.id AS prediction_id,
+                p.predicted_class,
+                p.confidence,
+                p.threshold,
+                p.positive_windows,
+                p.total_windows,
+                p.max_probability,
+                p.mean_probability,
+                p.status AS prediction_status,
+                es.id AS eeg_session_id,
+                es.original_filename,
+                es.created_at AS eeg_created_at
+            FROM ai_reports ar
+            JOIN predictions p ON p.id=ar.prediction_id
+            JOIN eeg_sessions es ON es.id=p.session_id
+            WHERE
+                p.user_id=:uid
+                AND es.user_id=:uid
+            ORDER BY ar.created_at DESC
+            LIMIT 1
+            """,
+            {"uid":int(user_id)},
+        )
+
+        return {
+            "requested_domain":"reports",
+            "data_status":"available" if row else "missing_data",
+            "records":[row] if row else [],
+        }
+
+    async def sleep_logs(self, user_id: int, days: int = 14) -> dict:
+        since = datetime.now(timezone.utc) - timedelta(days=int(days))
+        rows = await self._fetch_all(
+            """
+            SELECT
+                id,slept_at,woke_at,duration_minutes,quality,notes
+            FROM sleep_logs
+            WHERE user_id=:uid AND woke_at>=:since
+            ORDER BY woke_at DESC
+            LIMIT :limit
+            """,
+            {"uid":int(user_id),"since":since,"limit":self.max_rows},
+        )
+        return {
+            "requested_domain":"sleep_logs",
+            "data_status":"available" if rows else "missing_data",
+            "records":rows,
+        }
+
+    async def trigger_logs(self, user_id: int, days: int = 30) -> dict:
+        since = datetime.now(timezone.utc) - timedelta(days=int(days))
+        rows = await self._fetch_all(
+            """
+            SELECT
+                id,trigger_name,severity,occurred_at,notes
+            FROM trigger_logs
+            WHERE user_id=:uid AND occurred_at>=:since
+            ORDER BY occurred_at DESC
+            LIMIT :limit
+            """,
+            {"uid":int(user_id),"since":since,"limit":self.max_rows},
+        )
+        return {
+            "requested_domain":"trigger_logs",
+            "data_status":"available" if rows else "missing_data",
+            "records":rows,
+        }
+
+    async def manual_seizure_logs(self, user_id: int, days: int = 90) -> dict:
+        since = datetime.now(timezone.utc) - timedelta(days=int(days))
+        rows = await self._fetch_all(
+            """
+            SELECT
+                id,occurred_at,duration_seconds,seizure_type,
+                auras_felt,post_ictal_symptoms,notes
+            FROM manual_seizure_logs
+            WHERE user_id=:uid AND occurred_at>=:since
+            ORDER BY occurred_at DESC
+            LIMIT :limit
+            """,
+            {"uid":int(user_id),"since":since,"limit":self.max_rows},
+        )
+        return {
+            "requested_domain":"manual_seizure_logs",
+            "data_status":"available" if rows else "missing_data",
+            "records":rows,
+            "count":len(rows),
+        }
+
+
+    async def latest_session_id(self, user_id: int) -> int | None:
+        row = await self._fetch_one(
+            """
+            SELECT id
+            FROM chat_sessions
+            WHERE user_id=:uid
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """,
+            {"uid":int(user_id)},
+        )
+        return int(row["id"]) if row else None
+
+    async def ownership_audit(self, user_id: int) -> dict:
+        """
+        Returns only owner IDs for a set of filtered private queries.
+        Every non-empty result must be exactly {user_id}.
+        """
+        uid = int(user_id)
+        checks = {}
+
+        queries = {
+            "medications": "SELECT DISTINCT user_id FROM medications WHERE user_id=:uid",
+            "medication_logs": "SELECT DISTINCT user_id FROM medication_logs WHERE user_id=:uid",
+            "sleep_logs": "SELECT DISTINCT user_id FROM sleep_logs WHERE user_id=:uid",
+            "trigger_logs": "SELECT DISTINCT user_id FROM trigger_logs WHERE user_id=:uid",
+            "manual_seizure_logs": "SELECT DISTINCT user_id FROM manual_seizure_logs WHERE user_id=:uid",
+            "eeg_sessions": "SELECT DISTINCT user_id FROM eeg_sessions WHERE user_id=:uid",
+            "predictions": "SELECT DISTINCT user_id FROM predictions WHERE user_id=:uid",
+            "chat_sessions": "SELECT DISTINCT user_id FROM chat_sessions WHERE user_id=:uid",
+            "chat_messages": "SELECT DISTINCT user_id FROM chat_messages WHERE user_id=:uid",
+        }
+
+        for name, sql in queries.items():
+            rows = await self._fetch_all(sql, {"uid":uid})
+            owner_ids = sorted({int(r["user_id"]) for r in rows})
+            checks[name] = {
+                "owner_ids":owner_ids,
+                "pass":all(x == uid for x in owner_ids),
+            }
+
+        return {
+            "user_id":uid,
+            "checks":checks,
+            "pass":all(x["pass"] for x in checks.values()),
+        }
+
+    async def session_messages(
+        self,
+        user_id: int,
+        session_id: int,
+        limit: int = 20,
+    ) -> dict:
+        """
+        Ownership is checked in the query itself. A foreign session returns
+        zero records rather than revealing whether it exists.
+        """
+        rows = await self._fetch_all(
+            """
+            SELECT
+                cm.id,cm.role,cm.content,cm.sources,cm.created_at
+            FROM chat_messages cm
+            JOIN chat_sessions cs ON cs.id=cm.session_id
+            WHERE
+                cs.id=:sid
+                AND cs.user_id=:uid
+                AND cm.user_id=:uid
+            ORDER BY cm.created_at DESC
+            LIMIT :limit
+            """,
+            {"sid":int(session_id),"uid":int(user_id),"limit":int(limit)},
+        )
+        rows.reverse()
+        return {
+            "session_id":int(session_id),
+            "user_id":int(user_id),
+            "messages":rows,
+            "visible":bool(rows),
+        }
+
+    async def build_context(self, user_id: int, question: str) -> dict:
+        domain = infer_private_domain(question)
+
+        if domain == "profile":
+            result = await self.profile(user_id)
+        elif domain == "medications":
+            result = await self.medications(user_id)
+        elif domain == "reports":
+            result = await self.latest_report(user_id)
+        elif domain == "sleep_logs":
+            result = await self.sleep_logs(user_id)
+        elif domain == "trigger_logs":
+            result = await self.trigger_logs(user_id)
+        elif domain == "manual_seizure_logs":
+            result = await self.manual_seizure_logs(user_id)
+        else:
+            result = {
+                "requested_domain":domain,
+                "data_status":"missing_data",
+                "records":[],
+            }
+
+        result["user_id"] = int(user_id)
+        return result
+
+
+def recursively_find_forbidden_keys(value: Any) -> list[str]:
+    found = []
+
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if str(k) in FORBIDDEN_PRIVATE_CONTEXT_FIELDS:
+                found.append(str(k))
+            found.extend(recursively_find_forbidden_keys(v))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(recursively_find_forbidden_keys(item))
+
+    return sorted(set(found))

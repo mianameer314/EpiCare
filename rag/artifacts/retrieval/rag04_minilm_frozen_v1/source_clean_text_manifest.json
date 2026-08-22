@@ -1,0 +1,86 @@
+[
+  {
+    "source_id": "CDC_SEIZURE_FIRST_AID",
+    "file_name": "CDC_SEIZURE_FIRST_AID.txt",
+    "bytes": 4300,
+    "sha256": "d52cb066804b512ebaeed1c050da9a06ce41d2531bf8777c2781ecd1fa45a714"
+  },
+  {
+    "source_id": "ILAE_FIRST_AID",
+    "file_name": "ILAE_FIRST_AID.txt",
+    "bytes": 1699,
+    "sha256": "c52e9593c76408f7345d8f806404d2b0393a0994094eb9fb73986a8bd0869e8f"
+  },
+  {
+    "source_id": "ILAE_MEDICAL_THERAPIES",
+    "file_name": "ILAE_MEDICAL_THERAPIES.txt",
+    "bytes": 1859,
+    "sha256": "45f3640caf6752da993801428f2634144696e89858ac417a94a38aae83f194a6"
+  },
+  {
+    "source_id": "ILAE_SEIZURE_CLASSIFICATION_2025",
+    "file_name": "ILAE_SEIZURE_CLASSIFICATION_2025.txt",
+    "bytes": 3607,
+    "sha256": "14c4a4814badf1ee46b3468d9a7f41faca1e3a0cf8ea233451350c241ed0f13a"
+  },
+  {
+    "source_id": "NHS_CARBAMAZEPINE",
+    "file_name": "NHS_CARBAMAZEPINE.txt",
+    "bytes": 7929,
+    "sha256": "76a5ac0ddddf173b8d0f60ace3cbbc15f7296e0f51e94206d9d30c532c44a147"
+  },
+  {
+    "source_id": "NHS_LAMOTRIGINE",
+    "file_name": "NHS_LAMOTRIGINE.txt",
+    "bytes": 7570,
+    "sha256": "c91d6799282a7149a0f0d859bc0a6b8e323f093373396b93f9b534148eaafe0b"
+  },
+  {
+    "source_id": "NHS_LEVETIRACETAM",
+    "file_name": "NHS_LEVETIRACETAM.txt",
+    "bytes": 7575,
+    "sha256": "98cdddd29e98c6ee731f6d4fb40093b5a16b9705fdacdba6c875482cb2989184"
+  },
+  {
+    "source_id": "NHS_SODIUM_VALPROATE",
+    "file_name": "NHS_SODIUM_VALPROATE.txt",
+    "bytes": 3609,
+    "sha256": "4f14ff74c18c841b16d937f84efb02df1e4d9cd834a1dda6f59a20b9149eb08c"
+  },
+  {
+    "source_id": "NICE_NG217_DIAGNOSIS",
+    "file_name": "NICE_NG217_DIAGNOSIS.txt",
+    "bytes": 25586,
+    "sha256": "fd4da08699b21a62f5c9e7af21d97d5bb6f8bae524f36795d6b749c38b6e0a2b"
+  },
+  {
+    "source_id": "NICE_NG217_PUBLIC",
+    "file_name": "NICE_NG217_PUBLIC.txt",
+    "bytes": 4453,
+    "sha256": "1db3380f66ae42f6e90fd2a0b4e3a8d5d0d55260da658c26ce2791c4cc3010cb"
+  },
+  {
+    "source_id": "NICE_NG217_SEIZURE_TREATMENT",
+    "file_name": "NICE_NG217_SEIZURE_TREATMENT.txt",
+    "bytes": 42905,
+    "sha256": "fe7e56d8f7aed35e305f510ac001642ba626055be0c1d65f48012eb818b61522"
+  },
+  {
+    "source_id": "NICE_NG217_TREATMENT_PRINCIPLES",
+    "file_name": "NICE_NG217_TREATMENT_PRINCIPLES.txt",
+    "bytes": 36537,
+    "sha256": "54f4a6fd03ef3fabcbd008d34380d732132c8851f55cdcbfc0df7011c8e73b46"
+  },
+  {
+    "source_id": "WHO_EPILEPSY_FACTSHEET",
+    "file_name": "WHO_EPILEPSY_FACTSHEET.txt",
+    "bytes": 10040,
+    "sha256": "07af8a527978a101fcf5d0c4fc3d5368b67009a7090685f4eaecaaf833ca2070"
+  },
+  {
+    "source_id": "WHO_EPILEPSY_TOPIC",
+    "file_name": "WHO_EPILEPSY_TOPIC.txt",
+    "bytes": 3839,
+    "sha256": "e9f73b12e2df319583ae86fd0753e2787d6797de58eaa3d1e14eeb800973fc5a"
+  }
+]

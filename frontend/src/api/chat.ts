@@ -15,12 +15,21 @@ export interface ChatSessionOut {
   updated_at: string;
 }
 
+export interface ChatSource {
+  source_id?: string | null;
+  organization?: string | null;
+  title: string;
+  url?: string | null;
+  snippet?: string;
+}
+
 export interface ChatMessageOut {
   id: number;
   session_id: number;
   user_id: number;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  sources?: ChatSource[] | null;
   created_at: string;
 }
 

@@ -265,14 +265,23 @@ async def send_chat_message(
     chat_session.updated_at = func.now()
     await db.commit()
 
-    # Generate AI response from Clinical Knowledge Engine
-    ai_text = await process_chat_message(db, current_user.id, payload.content)
+    # Generate AI response from Clinical Knowledge / RAG Engine
+    rag_result = await process_chat_message(
+        db,
+        current_user.id,
+        session_id=chat_session.id,
+        message=payload.content,
+        user_message_id=user_msg.id,
+    )
+    ai_text = rag_result["answer"] if isinstance(rag_result, dict) else str(rag_result)
+    sources = rag_result.get("sources") if isinstance(rag_result, dict) else None
 
     ai_msg = ChatMessage(
         session_id=chat_session.id,
         user_id=current_user.id,
         role="assistant",
         content=ai_text,
+        sources=sources,
     )
     db.add(ai_msg)
     await db.commit()

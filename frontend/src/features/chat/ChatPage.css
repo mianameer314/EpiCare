@@ -652,6 +652,107 @@
   border-color: var(--color-primary-glow);
 }
 
+/* ── Word-by-Word Streaming Typewriter Cursor ── */
+.typewriter-cursor {
+  display: inline-block;
+  color: #16a34a;
+  font-weight: 900;
+  margin-left: 2px;
+  animation: typewriter-blink 0.8s infinite;
+  text-shadow: 0 0 6px rgba(22, 163, 74, 0.4);
+}
+
+@keyframes typewriter-blink {
+  0%, 100% { opacity: 1; transform: scale(1.05); }
+  50% { opacity: 0.15; transform: scale(0.95); }
+}
+
+/* ── Dynamic Clinical Thinking State ── */
+.thinking-bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  max-width: 380px;
+  background: rgba(240, 253, 244, 0.95);
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.08);
+}
+
+.thinking-avatar-pulse {
+  animation: avatar-soft-pulse 2s infinite ease-in-out;
+}
+
+@keyframes avatar-soft-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+}
+
+.thinking-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.thinking-icon-glow {
+  color: #15803d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-spin-subtle {
+  animation: spin-slow 3s linear infinite;
+}
+
+.icon-pulse-subtle {
+  animation: pulse-soft 1.5s ease-in-out infinite;
+}
+
+.icon-sparkle-subtle {
+  animation: sparkle-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+@keyframes sparkle-glow {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(15deg) scale(1.2); filter: drop-shadow(0 0 4px #22c55e); }
+}
+
+.thinking-stage-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #166534;
+  letter-spacing: 0.2px;
+}
+
+.thinking-progress-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(22, 163, 74, 0.15);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.thinking-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+  border-radius: 999px;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+}
+
 /* ── Typing Indicator ── */
 .typing-bubble {
   display: flex;
@@ -852,4 +953,96 @@
   .message-row {
     max-width: 92%;
   }
+}
+
+/* ── Clinical Sources Cards (RAG Provenance) ── */
+.bubble-sources-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(var(--color-border-rgb), 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bubble-sources-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.bubble-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.bubble-source-card {
+  background: rgba(var(--color-surface-rgb), 0.6);
+  border: 1px solid rgba(var(--color-border-rgb), 0.6);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  backdrop-filter: blur(8px);
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.bubble-source-card:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.bubble-source-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.bubble-source-org {
+  background: var(--color-primary-50);
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-primary-glow);
+  text-transform: uppercase;
+}
+
+.bubble-source-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.bubble-source-snippet {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.bubble-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+  margin-top: 2px;
+  transition: opacity var(--transition-fast);
+}
+
+.bubble-source-link:hover {
+  opacity: 0.8;
+  text-decoration: underline;
 }

@@ -1,0 +1,16 @@
+{
+  "phase": "RAG-04",
+  "retriever": "dense_minilm",
+  "origin_model_id": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_location": "model/",
+  "embedding_dim": 384,
+  "normalize_embeddings": true,
+  "similarity": "cosine_via_normalized_dot_product",
+  "raw_top_k": 20,
+  "serving_top_k": 5,
+  "max_chunks_per_source": 2,
+  "chunk_count": 129,
+  "private_data_in_this_index": false,
+  "route_contract": "GLOBAL_RAG or global side of HYBRID only",
+  "safety_contract": "Safety routing occurs before this retriever."
+}

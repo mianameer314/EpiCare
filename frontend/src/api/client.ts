@@ -146,6 +146,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
     const newToken = await handleTokenRefresh();
     if (newToken) {
       headers.set('Authorization', `Bearer ${newToken}`);
+      headers.delete('X-Idempotency-Key');
       return request<T>(endpoint, { ...options, headers }, retryCount + 1);
     }
 

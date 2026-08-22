@@ -1,0 +1,17 @@
+{
+  "selected_threshold": 0.4053373634815216,
+  "score": "top1 cosine similarity",
+  "below_threshold_behavior": "return no medical evidence; downstream generator must abstain from unsupported medical claims",
+  "calibration": {
+    "threshold": 0.4053373634815216,
+    "positive_accept_rate": 0.9861111111111112,
+    "negative_reject_rate": 1.0,
+    "balanced_accuracy": 0.9930555555555556
+  },
+  "validation": {
+    "threshold": 0.4053373634815216,
+    "positive_accept_rate": 1.0,
+    "negative_reject_rate": 1.0,
+    "balanced_accuracy": 1.0
+  }
+}

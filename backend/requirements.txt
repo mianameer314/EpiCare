@@ -53,3 +53,6 @@ pytest-asyncio
 
 firebase-admin
 fpdf2
+
+# ---------- Frozen RAG Retrieval ----------
+sentence-transformers>=3.0,<7
