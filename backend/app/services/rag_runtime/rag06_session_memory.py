@@ -46,24 +46,34 @@ EDUCATION_HINTS = [
 
 def infer_topic(question: str) -> str | None:
     q = str(question).lower()
-    scores = {}
-    for topic, keywords in TOPIC_RULES.items():
-        score = sum(1 for k in keywords if k in q)
-        if score:
-            scores[topic] = score
-    if not scores:
-        return None
-    return sorted(scores.items(), key=lambda x: (-x[1], x[0]))[0][0]
+    
+    if re.search(r"\beeg\w*\b|\breport\w*\b|\bde+te+ct\w*\b|\bpredict\w*\b|\bscan\w*\b|\bml\b|\banalysis\b", q):
+        return "reports"
+    if re.search(r"\bmed\w*\b|\bdrug\w*\b|\bdos\w*\b|\bpill\w*\b|\btablet\w*\b|\bkeppra\b|\blevetiracetam\b|\blamotrigine\b|\bvalproate\b|\btegretol\b", q):
+        return "medications"
+    if re.search(r"\bsle+p\w*\b|\bwoke\b|\binsomnia\b|\brest\b|\bbedtime\b|\bcircadian\b", q):
+        return "sleep_logs"
+    if re.search(r"\btrigger\w*\b|\bflash\w*\b|\bstrobe\b|\bstress\w*\b|\balcohol\w*\b|\bfatigue\b", q):
+        return "trigger_logs"
+    if re.search(r"\bseiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b", q):
+        return "manual_seizure_logs"
+    
+    return None
 
 
 def looks_referential(question: str) -> bool:
     q = str(question).lower().strip()
+    
+    # If the user explicitly asks about a new domain topic (e.g. EEG detection, sleep, seizures), it is NOT referential
+    if infer_topic(q) is not None:
+        return False
+
     words = set(re.findall(r"\b\w+\b", q))
     pronouns = {
         "it", "that", "this", "them", "these", "mine", "yesterday", "before",
         "more", "else", "elaborate", "continue", "again"
     }
-    if len(words) <= 8 and (bool(words & pronouns) or q.startswith(("and ", "how to ", "what about ", "tell me ", "how "))):
+    if len(words) <= 6 and (bool(words & pronouns) or q.startswith(("and ", "how about ", "what about "))):
         return True
     return any(re.search(p, q) for p in REFERENTIAL_PATTERNS)
 
