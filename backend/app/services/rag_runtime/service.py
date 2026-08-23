@@ -380,10 +380,8 @@ class EpiCareRAGRuntime:
                         pass
 
             if parsed and parsed.answer:
-                # Remove ugly raw json formatting if any leaked into answer
-                answer_text = parsed.answer
                 return {
-                    "answer": answer_text,
+                    "answer": parsed.answer,
                     "sources": source_cards,
                     "route": route,
                     "safety_state": safety_state,
@@ -391,16 +389,27 @@ class EpiCareRAGRuntime:
                     "response_mode": "llm_grounded",
                 }
 
-            # If raw candidate was clean markdown text without JSON envelope, use it directly
-            if candidate and not candidate.startswith("{") and len(candidate) > 20:
-                return {
-                    "answer": candidate,
-                    "sources": source_cards,
-                    "route": route,
-                    "safety_state": safety_state,
-                    "abstain": False,
-                    "response_mode": "llm_grounded_direct",
-                }
+            # If candidate text exists, extract the answer field via regex or use clean candidate text
+            if candidate:
+                clean_ans = candidate
+                if "{" in candidate and '"answer"' in candidate:
+                    match = re.search(r'"answer"\s*:\s*"((?:[^"\\]|\\.)*)"', candidate, re.DOTALL)
+                    if match:
+                        try:
+                            clean_ans = json.loads(f'"{match.group(1)}"')
+                        except Exception:
+                            clean_ans = match.group(1).replace('\\n', '\n').replace('\\"', '"')
+                clean_ans = re.sub(r"^```(?:json|markdown)?\s*", "", clean_ans, flags=re.I)
+                clean_ans = re.sub(r"\s*```$", "", clean_ans)
+                if len(clean_ans.strip()) > 15:
+                    return {
+                        "answer": clean_ans.strip(),
+                        "sources": source_cards,
+                        "route": route,
+                        "safety_state": safety_state,
+                        "abstain": False,
+                        "response_mode": "llm_grounded_extracted",
+                    }
 
         except Exception as exc:
             logger.error(f"[RAG] LLM runtime invocation error: {exc}")
