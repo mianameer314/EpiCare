@@ -66,37 +66,36 @@ def safe_database_label(url: str) -> str:
 
 
 def infer_private_domain(question: str) -> str:
+    import re
     q = str(question).lower()
 
-    if any(x in q for x in ["blood pressure", "blood-pressure"]):
+    if any(x in q for x in ["blood pressure", "blood-pressure", "bp"]):
         return "blood_pressure"
-    if any(x in q for x in ["mri", "magnetic resonance"]):
+    if any(x in q for x in ["mri", "magnetic resonance", "ct scan", "brain scan"]):
         return "mri"
 
-    if any(x in q for x in [
-        "medication","medicine","drug","dose","pill","missed",
-        "taken","adherence","schedule"
-    ]):
-        return "medications"
-
-    if any(x in q for x in ["report","eeg report","latest eeg","prediction"]):
-        return "reports"
-
-    if any(x in q for x in ["sleep","slept","woke","hours of sleep"]):
+    # Sleep domain (handles typos like 'sleeep', 'slept', 'insomnia', 'woke', etc.)
+    if re.search(r"\bsle+p\w*\b|\bwoke\b|\bbedtime\b|\binsomnia\b|\brest\b|\bcircadian\b|\bdrowsy\b|\bnap\b|\bnight\b", q):
         return "sleep_logs"
 
-    if any(x in q for x in ["trigger","flashing light","stress trigger"]):
+    # Medication domain (matches medications, medicines, meds, drugs, dosages, pills, prescriptions, specific brand/generic names)
+    if re.search(r"\bmed\w*\b|\bdrug\w*\b|\bdos\w*\b|\bpill\w*\b|\btablet\w*\b|\bmissed\b|\btaken\b|\badherence\b|\bschedule\w*\b|\bprescrib\w*\b|\bprescription\w*\b|\btaking\b|\bkeppra\b|\blamictal\b|\bvalproate\b|\btegretol\b|\blevetiracetam\b|\blamotrigine\b|\bcarbamazepine\b|\bphenytoin\b|\btopamax\b|\btopiramate\b|\bvimpat\b|\blacosamide\b|\bbrivact\b|\bbrivaracetam\b|\bclobazam\b|\bonfi\b|\bclonazepam\b", q):
+        return "medications"
+
+    # EEG / AI Reports domain
+    if re.search(r"\breport\w*\b|\beeg\w*\b|\bdiagnost\w*\b|\bpredict\w*\b|\bmodel\w*\b|\bml scan\b|\belectroencephalog\w*\b", q):
+        return "reports"
+
+    # Trigger logs domain
+    if re.search(r"\btrigger\w*\b|\bflash\w*\b|\bstrobe\b|\bstress\w*\b|\balcohol\w*\b|\bfatigue\b|\bsensor\w*\b|\bfactor\w*\b", q):
         return "trigger_logs"
 
-    if any(x in q for x in [
-        "manual seizure","seizure log","seizures in my record",
-        "how many seizures"
-    ]):
+    # Seizure logs domain
+    if re.search(r"\bseiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b|\bpost[- ]ictal\b|\bhow many seizures\b", q):
         return "manual_seizure_logs"
 
-    if any(x in q for x in [
-        "profile","known triggers","primary diagnosis","date of birth"
-    ]):
+    # Profile domain
+    if re.search(r"\bprofile\b|\bdiagnos\w*\b|\bdate of birth\b|\bdob\b|\bage\b|\bgender\b|\bcondition\b|\bmy record\b|\babout me\b", q):
         return "profile"
 
     return "unknown"

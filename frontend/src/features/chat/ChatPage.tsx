@@ -622,39 +622,31 @@ export function ChatPage() {
 
                       {msg.sender === 'ai' && !msg.isStreaming && msg.sources && msg.sources.length > 0 && (
                         <motion.div
-                          className="bubble-sources-section"
-                          initial={{ opacity: 0, y: 6 }}
+                          className="bubble-sources-pills-row"
+                          initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.3 }}
+                          transition={{ duration: 0.25 }}
                         >
-                          <div className="bubble-sources-header">
-                            <BookOpen size={13} style={{ color: 'var(--color-primary)' }} />
-                            <span>Verified Clinical Sources ({msg.sources.length})</span>
+                          <div className="sources-pills-label">
+                            <BookOpen size={12} />
+                            <span>References:</span>
                           </div>
-                          <div className="bubble-sources-list">
+                          <div className="sources-pills-list">
                             {msg.sources.map((s, sIdx) => (
-                              <div key={sIdx} className="bubble-source-card">
-                                <div className="bubble-source-meta">
-                                  {s.organization && (
-                                    <span className="bubble-source-org">{s.organization}</span>
-                                  )}
-                                  <span className="bubble-source-title">{s.title}</span>
-                                </div>
-                                {s.snippet && (
-                                  <p className="bubble-source-snippet">{s.snippet}</p>
+                              <a
+                                key={sIdx}
+                                href={s.url || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="source-reference-pill-btn"
+                                title={s.snippet ? `${s.title} — ${s.snippet}` : s.title}
+                              >
+                                {s.organization && (
+                                  <span className="source-pill-org">{s.organization}</span>
                                 )}
-                                {s.url && (
-                                  <a
-                                    href={s.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="bubble-source-link"
-                                  >
-                                    <span>Official Reference</span>
-                                    <ExternalLink size={10} />
-                                  </a>
-                                )}
-                              </div>
+                                <span className="source-pill-title">{s.title}</span>
+                                <ExternalLink size={10} className="source-pill-icon" />
+                              </a>
                             ))}
                           </div>
                         </motion.div>
