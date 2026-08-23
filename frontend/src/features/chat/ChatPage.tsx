@@ -418,7 +418,7 @@ export function ChatPage() {
   return (
     <div className="chat-page-layout">
       {/* ── Collapsible Sessions Sidebar (Drawer) ── */}
-      <div className={`chat-sessions-sidebar glass-panel ${isSidebarOpen ? 'open' : 'collapsed'}`}>
+      <div className={`chat-sessions-sidebar ${isSidebarOpen ? 'open' : 'collapsed'}`}>
         <div className="sidebar-top-header">
           <div className="sidebar-title-row">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -542,30 +542,28 @@ export function ChatPage() {
           </div>
         </div>
 
-        {/* ── Categorized Inquiries Carousel ── */}
+        {/* ── Categorized Inquiries Small Chips ── */}
         <div className="topic-bar">
           <div className="topic-bar-label">
-            <Sparkles size={14} style={{ color: 'var(--color-primary)' }} />
-            <span>Clinical Topics:</span>
+            <span>Suggested:</span>
           </div>
           <div className="topic-chips-scroll">
             {topicCategories.map((t) => (
               <button
                 key={t.id}
                 type="button"
-                className="topic-chip-btn"
+                className="topic-chip-small-btn"
                 onClick={() => handleSend(t.prompt, t.label)}
                 disabled={isTyping}
               >
-                <span className="topic-icon">{t.icon}</span>
                 <span>{t.label}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* ── Main Chat Glass Container ── */}
-        <div className="chat-container glass-card">
+        {/* ── Main Chat Canvas Container ── */}
+        <div className="chat-container">
           {/* Medical Reassurance Banner */}
           <div className="chat-disclaimer-card">
             <ShieldCheck size={16} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
@@ -662,7 +660,7 @@ export function ChatPage() {
                         </motion.div>
                       )}
 
-                      {!msg.isStreaming && (
+                      {!msg.isStreaming && msg.sender === 'ai' && (
                         <div className="bubble-bottom-actions">
                           <button
                             type="button"
@@ -672,12 +670,12 @@ export function ChatPage() {
                           >
                             {copiedMessageId === msg.id ? (
                               <>
-                                <Check size={13} style={{ color: 'var(--color-success)' }} />
-                                <span>Copied</span>
+                                <Check size={12} style={{ color: 'var(--color-success)' }} />
+                                <span style={{ color: 'var(--color-success)' }}>Copied</span>
                               </>
                             ) : (
                               <>
-                                <Copy size={13} />
+                                <Copy size={12} />
                                 <span>Copy</span>
                               </>
                             )}
@@ -731,28 +729,33 @@ export function ChatPage() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* ── Input Bar ── */}
-          <div className="chat-input-bar">
-            <textarea
-              ref={inputRef}
-              className="chat-textarea"
-              placeholder="Type your medical, prescription, or lifestyle inquiry... (Press Enter to send)"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={1}
-              disabled={isTyping}
-            />
+          {/* ── Floating Input Bar ── */}
+          <div className="floating-input-wrapper">
+            <div className="chat-input-bar">
+              <textarea
+                ref={inputRef}
+                className="chat-textarea"
+                placeholder="Ask about medications, triggers, or clinical guidelines..."
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={1}
+                disabled={isTyping}
+              />
 
-            <button
-              type="button"
-              className="chat-send-btn"
-              onClick={() => handleSend()}
-              disabled={!input.trim() || isTyping}
-              title="Send Message"
-            >
-              <Send size={17} />
-            </button>
+              <button
+                type="button"
+                className={`chat-send-btn ${input.trim() ? 'active' : ''}`}
+                onClick={() => handleSend()}
+                disabled={!input.trim() || isTyping}
+                title="Send Message"
+              >
+                <Send size={17} />
+              </button>
+            </div>
+            <div className="input-footer-text">
+              AI-generated clinical advice. Always verify critical information.
+            </div>
           </div>
         </div>
       </div>

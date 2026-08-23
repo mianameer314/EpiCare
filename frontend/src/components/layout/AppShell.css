@@ -1086,3 +1086,5 @@
     z-index: 99999 !important;
   }
 }
+.app-main-no-padding { padding: 0 !important; }
+.app-content-no-padding { padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; max-width: 100% !important; margin: 0 !important; }

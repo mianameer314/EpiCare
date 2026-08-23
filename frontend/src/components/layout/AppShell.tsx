@@ -558,8 +558,8 @@ export function AppShell() {
         </AnimatePresence>
 
         {/* ── Main Workspace Content with Instant Smooth Page Transitions ── */}
-        <main className="app-main">
-          <div className="app-content-container">
+        <main className={`app-main ${location.pathname === '/chat' ? 'app-main-no-padding' : ''}`}>
+          <div className={`app-content-container ${location.pathname === '/chat' ? 'app-content-no-padding' : ''}`}>
             <motion.div
               key={location.pathname}
               initial={{ opacity: 0 }}
