@@ -96,24 +96,21 @@ def _resolve_path(value: str) -> Path:
         return p
 
     current = Path(__file__).resolve()
-    candidates = []
+    backend_dir = current.parents[3] if len(current.parents) >= 4 else current.parents[2]
+    candidates = [
+        backend_dir / p,
+        Path("/app") / p,
+        Path.cwd() / p,
+        Path("/app/backend") / p,
+    ]
     if len(current.parents) >= 5:
         candidates.append(current.parents[4] / p)
-    if len(current.parents) >= 4:
-        candidates.append(current.parents[3] / p)
-    if len(current.parents) >= 3:
-        candidates.append(current.parents[2] / p)
-    candidates.extend([
-        Path.cwd() / p,
-        Path("/app") / p,
-        Path("/app/backend") / p,
-    ])
 
     for c in candidates:
         if c and c.exists():
             return c
 
-    return candidates[0] if candidates else Path.cwd() / p
+    return backend_dir / p
 
 
 def _load_registry(path: Path) -> dict[str, dict]:
