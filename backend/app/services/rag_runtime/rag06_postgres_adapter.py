@@ -82,16 +82,16 @@ def infer_private_domain(question: str) -> str:
     if re.search(r"\bmed\w*\b|\bdrug\w*\b|\bdos\w*\b|\bpill\w*\b|\btablet\w*\b|\bmissed\b|\btaken\b|\badherence\b|\bschedule\w*\b|\bprescrib\w*\b|\bprescription\w*\b|\btaking\b|\bkeppra\b|\blamictal\b|\bvalproate\b|\btegretol\b|\blevetiracetam\b|\blamotrigine\b|\bcarbamazepine\b|\bphenytoin\b|\btopamax\b|\btopiramate\b|\bvimpat\b|\blacosamide\b|\bbrivact\b|\bbrivaracetam\b|\bclobazam\b|\bonfi\b|\bclonazepam\b", q):
         return "medications"
 
-    # EEG / AI Reports domain
-    if re.search(r"\breport\w*\b|\beeg\w*\b|\bdiagnost\w*\b|\bpredict\w*\b|\bmodel\w*\b|\bml scan\b|\belectroencephalog\w*\b", q):
+    # EEG / AI Reports / Seizure detection domain
+    if re.search(r"\beeg\w*\b|\breport\w*\b|\bde+te+ct\w*\b|\bpredict\w*\b|\bmodel\w*\b|\bml scan\b|\belectroencephalog\w*\b|\bscan\w*\b|\bdiagnos\w*\b", q):
         return "reports"
 
     # Trigger logs domain
     if re.search(r"\btrigger\w*\b|\bflash\w*\b|\bstrobe\b|\bstress\w*\b|\balcohol\w*\b|\bfatigue\b|\bsensor\w*\b|\bfactor\w*\b", q):
         return "trigger_logs"
 
-    # Seizure logs domain
-    if re.search(r"\bseiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b|\bpost[- ]ictal\b|\bhow many seizures\b", q):
+    # Seizure logs domain (manual seizure entries, seizure history)
+    if re.search(r"\bseiz\w*\b|\bsiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b|\bpost[- ]ictal\b|\bhow many seizures\b", q):
         return "manual_seizure_logs"
 
     # Profile domain
@@ -282,14 +282,9 @@ class ReadOnlyPrivateContextAdapter:
         }
 
     async def latest_report(self, user_id: int) -> dict:
-        row = await self._fetch_one(
+        rows = await self._fetch_all(
             """
             SELECT
-                ar.id AS report_id,
-                ar.report_json,
-                ar.model_version AS report_model_version,
-                ar.status AS report_status,
-                ar.created_at AS report_created_at,
                 p.id AS prediction_id,
                 p.predicted_class,
                 p.confidence,
@@ -299,25 +294,30 @@ class ReadOnlyPrivateContextAdapter:
                 p.max_probability,
                 p.mean_probability,
                 p.status AS prediction_status,
+                p.created_at AS prediction_created_at,
                 es.id AS eeg_session_id,
                 es.original_filename,
-                es.created_at AS eeg_created_at
-            FROM ai_reports ar
-            JOIN predictions p ON p.id=ar.prediction_id
+                es.status AS session_status,
+                es.created_at AS eeg_created_at,
+                ar.id AS report_id,
+                ar.report_json,
+                ar.model_version AS report_model_version,
+                ar.status AS report_status
+            FROM predictions p
             JOIN eeg_sessions es ON es.id=p.session_id
-            WHERE
-                p.user_id=:uid
-                AND es.user_id=:uid
-            ORDER BY ar.created_at DESC
-            LIMIT 1
+            LEFT JOIN ai_reports ar ON ar.prediction_id=p.id
+            WHERE p.user_id=:uid
+            ORDER BY p.created_at DESC
+            LIMIT :limit
             """,
-            {"uid":int(user_id)},
+            {"uid": int(user_id), "limit": self.max_rows},
         )
 
         return {
-            "requested_domain":"reports",
-            "data_status":"available" if row else "missing_data",
-            "records":[row] if row else [],
+            "requested_domain": "reports",
+            "data_status": "available" if rows else "missing_data",
+            "eeg_predictions": rows,
+            "latest_report": rows[0] if rows else None,
         }
 
     async def sleep_logs(self, user_id: int, days: int = 14) -> dict:
