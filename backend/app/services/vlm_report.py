@@ -14,15 +14,23 @@ from app.services.ai_registry import get_ai_adapter
 
 logger = logging.getLogger(__name__)
 
-# Dynamic VLM model directory (relative to project root)
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-VLM_MODEL_DIR = PROJECT_ROOT / "models" / "vlm"
+def _resolve_vlm_dir() -> Path:
+    current = Path(__file__).resolve()
+    backend_root = current.parents[2] if len(current.parents) >= 3 else Path("/app")
+    backend_vlm = backend_root / "models" / "vlm"
+    if backend_vlm.exists():
+        return backend_vlm
+    if len(current.parents) >= 4:
+        repo_vlm = current.parents[3] / "models" / "vlm"
+        if repo_vlm.exists():
+            return repo_vlm
+    try:
+        backend_vlm.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+    return backend_vlm
 
-# Auto-ensure directory exists so future AI team code drops work immediately
-try:
-    VLM_MODEL_DIR.mkdir(parents=True, exist_ok=True)
-except Exception as e:
-    logger.debug(f"Note: VLM model directory creation: {e}")
+VLM_MODEL_DIR = _resolve_vlm_dir()
 
 
 async def generate_vlm_report(db: AsyncSession, prediction_id: int) -> AiReport:
