@@ -37,20 +37,97 @@ class RAGNotReadyError(RuntimeError):
     """Frozen RAG deployment artifact/configuration is unavailable."""
 
 
-def _app_root() -> Path:
-    return Path(__file__).resolve().parents[4]
+DEFAULT_FALLBACK_REGISTRY = {
+    "WHO_EPILEPSY_FACTSHEET": {
+        "source_id": "WHO_EPILEPSY_FACTSHEET",
+        "organization": "WHO",
+        "title": "Epilepsy fact sheet",
+        "url": "https://www.who.int/news-room/fact-sheets/detail/epilepsy",
+        "answer_scope": "general education; epidemiology; high-level treatment context",
+    },
+    "WHO_EPILEPSY_TOPIC": {
+        "source_id": "WHO_EPILEPSY_TOPIC",
+        "organization": "WHO",
+        "title": "Epilepsy health topic",
+        "url": "https://www.who.int/health-topics/epilepsy",
+        "answer_scope": "general education and global health context",
+    },
+    "CDC_SEIZURE_FIRST_AID": {
+        "source_id": "CDC_SEIZURE_FIRST_AID",
+        "organization": "CDC",
+        "title": "First Aid for Seizures",
+        "url": "https://www.cdc.gov/epilepsy/first-aid-for-seizures/index.html",
+        "answer_scope": "seizure first aid; when to seek emergency help; actions to avoid",
+    },
+    "NICE_NG217_DIAGNOSIS": {
+        "source_id": "NICE_NG217_DIAGNOSIS",
+        "organization": "NICE",
+        "title": "NG217 diagnosis and assessment",
+        "url": "https://www.nice.org.uk/guidance/ng217/chapter/diagnosis-and-assessment-of-epilepsy",
+        "answer_scope": "general diagnosis/assessment guidance; referral concepts",
+    },
+    "ILAE_SEIZURE_CLASSIFICATION_2025": {
+        "source_id": "ILAE_SEIZURE_CLASSIFICATION_2025",
+        "organization": "ILAE",
+        "title": "Updated classification of epileptic seizures (2025)",
+        "url": "https://www.ilae.org/guidelines/definition-and-classification/updated-classification-of-epileptic-seizures-2025",
+        "answer_scope": "terminology and seizure classification education",
+    },
+    "ILAE_FIRST_AID": {
+        "source_id": "ILAE_FIRST_AID",
+        "organization": "ILAE",
+        "title": "First Aid During a Seizure",
+        "url": "https://www.ilae.org/patient-care/for-persons-with-epilepsy-and-caregivers/first-aid-during-a-seizure",
+        "answer_scope": "patient/caregiver first-aid education",
+    },
+    "NHS_LEVETIRACETAM": {
+        "source_id": "NHS_LEVETIRACETAM",
+        "organization": "NHS",
+        "title": "Levetiracetam",
+        "url": "https://www.nhs.uk/medicines/levetiracetam/",
+        "answer_scope": "general medicine purpose, use and safety information",
+    },
+}
 
 
 def _resolve_path(value: str) -> Path:
-    path = Path(value)
-    return path if path.is_absolute() else _app_root() / path
+    p = Path(value)
+    if p.is_absolute() and p.exists():
+        return p
+
+    current = Path(__file__).resolve()
+    candidates = []
+    if len(current.parents) >= 5:
+        candidates.append(current.parents[4] / p)
+    if len(current.parents) >= 4:
+        candidates.append(current.parents[3] / p)
+    if len(current.parents) >= 3:
+        candidates.append(current.parents[2] / p)
+    candidates.extend([
+        Path.cwd() / p,
+        Path("/app") / p,
+        Path("/app/backend") / p,
+    ])
+
+    for c in candidates:
+        if c and c.exists():
+            return c
+
+    return candidates[0] if candidates else Path.cwd() / p
 
 
 def _load_registry(path: Path) -> dict[str, dict]:
-    if not path.exists():
-        raise RAGNotReadyError(f"Source registry not found: {path}")
-    with path.open("r", encoding="utf-8-sig", newline="") as fh:
-        return {row["source_id"]: row for row in csv.DictReader(fh) if row.get("source_id")}
+    if path.exists():
+        try:
+            with path.open("r", encoding="utf-8-sig", newline="") as fh:
+                loaded = {row["source_id"]: row for row in csv.DictReader(fh) if row.get("source_id")}
+                if loaded:
+                    return loaded
+        except Exception as e:
+            logger.warning(f"[RAG] Failed to read source registry at {path}: {e}")
+
+    logger.info(f"[RAG] Using built-in default trusted source registry ({len(DEFAULT_FALLBACK_REGISTRY)} sources)")
+    return dict(DEFAULT_FALLBACK_REGISTRY)
 
 
 def _snippet(text: str, limit: int = 260) -> str:
