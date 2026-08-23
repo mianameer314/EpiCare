@@ -310,7 +310,7 @@ export function AppShell() {
                     </button>
                   )}
                 </div>
-              ) : (
+              ) : location.pathname !== '/chat' ? (
                 /* Contextual Workspace Badge & Back Navigation (Sub-pages only) */
                 <div className="topbar-context-badge">
                   <button
@@ -319,11 +319,11 @@ export function AppShell() {
                     title="Return to Main Workspace"
                   >
                     <ArrowLeft size={14} />
-                    <span>{location.pathname === '/chat' ? 'Back to Dashboard' : 'Dashboard'}</span>
+                    <span>Dashboard</span>
                   </button>
                   <span className="topbar-page-label">{getPageTitle()}</span>
                 </div>
-              )}
+              ) : null}
             </div>
 
             {/* Top Bar Right Items: Safety Status, SOS Button, User Profile */}
