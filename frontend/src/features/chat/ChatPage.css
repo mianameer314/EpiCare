@@ -652,22 +652,149 @@
 .formatted-chat-text {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #1e293b;
+}
+
+.chat-heading-h1 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #113824;
+  margin: 12px 0 4px 0;
+  display: flex;
+  align-items: center;
   gap: 6px;
+}
+
+.chat-heading-h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b4332;
+  margin: 10px 0 3px 0;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(27, 67, 50, 0.08);
+}
+
+.chat-heading-h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2d5a3f;
+  margin: 8px 0 2px 0;
+}
+
+.chat-heading-h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3b6d51;
+  margin: 6px 0 2px 0;
 }
 
 .chat-content-paragraph {
   margin: 0;
+  line-height: 1.6;
 }
 
 .chat-content-list-item {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 3px 0;
+  margin: 2px 0;
+  line-height: 1.55;
+}
+
+.chat-content-list-item .bullet-dot {
+  color: var(--color-primary);
+  font-weight: bold;
+  user-select: none;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.chat-content-list-item.numbered .number-badge {
+  font-weight: 700;
+  color: var(--color-primary);
+  font-size: 12px;
+  min-width: 18px;
+}
+
+.chat-content-divider {
+  border: none;
+  border-top: 1px dashed rgba(27, 67, 50, 0.15);
+  margin: 10px 0;
 }
 
 .chat-content-spacer {
   height: 6px;
+}
+
+/* ── Markdown Tables ── */
+.chat-table-wrapper {
+  overflow-x: auto;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(27, 67, 50, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.chat-markdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+}
+
+.chat-markdown-table thead {
+  background: #edf1ee;
+  color: #1e3d2b;
+  font-weight: 700;
+}
+
+.chat-markdown-table th {
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(27, 67, 50, 0.12);
+  white-space: nowrap;
+}
+
+.chat-markdown-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  color: #2d3748;
+}
+
+.chat-markdown-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.chat-markdown-table tbody tr:hover {
+  background: #f8faf9;
+}
+
+/* ── Inline Code & Citations ── */
+.chat-inline-code {
+  background: #edf1ee;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: monospace;
+  font-size: 12px;
+  color: #1b4332;
+  border: 1px solid rgba(27, 67, 50, 0.08);
+}
+
+.chat-inline-evidence-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  margin: 0 2px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--color-primary);
+  background: rgba(21, 128, 61, 0.1);
+  border-radius: 4px;
+  vertical-align: middle;
+  cursor: default;
 }
 
 .bubble-bottom-actions {

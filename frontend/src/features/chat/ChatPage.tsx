@@ -93,72 +93,190 @@ const initialWelcomeMessage: Message = {
  * Format markdown-like elements into styled React nodes safely
  */
 function FormattedMessageText({ text, isStreaming }: { text: string; isStreaming?: boolean }) {
-  const lines = text.split('\n');
+  const rawLines = text.split('\n');
+  const elements: React.ReactNode[] = [];
+  let i = 0;
 
-  return (
-    <div className="formatted-chat-text">
-      {lines.map((line, lineIdx) => {
-        const trimmed = line.trim();
-        const isLastLine = lineIdx === lines.length - 1;
+  while (i < rawLines.length) {
+    const line = rawLines[i];
+    const trimmed = line.trim();
+    const isLastLine = i === rawLines.length - 1;
 
-        if (trimmed.startsWith('### ')) {
-          return (
-            <h4 key={lineIdx} className="chat-content-heading">
-              {trimmed.replace('### ', '')}
-              {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
-            </h4>
-          );
-        }
+    // Detect Markdown Table (lines starting and ending with '|')
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tableLines: string[] = [];
+      while (
+        i < rawLines.length &&
+        rawLines[i].trim().startsWith('|') &&
+        rawLines[i].trim().endsWith('|')
+      ) {
+        tableLines.push(rawLines[i].trim());
+        i++;
+      }
 
-        if (trimmed.startsWith('- ') || trimmed.startsWith('• ') || trimmed.startsWith('* ')) {
-          const content = trimmed.replace(/^[-•*]\s+/, '');
-          return (
-            <div key={lineIdx} className="chat-content-list-item">
-              <span className="bullet-dot">•</span>
-              <span>
-                {parseInlineFormatting(content)}
-                {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
-              </span>
-            </div>
-          );
-        }
+      if (tableLines.length >= 2) {
+        const headerRow = tableLines[0]
+          .split('|')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        // line 1 is separator |---|---|
+        const dataRows = tableLines
+          .slice(2)
+          .map((row) => row.split('|').map((s) => s.trim()).filter(Boolean));
 
-        const orderedMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
-        if (orderedMatch) {
-          return (
-            <div key={lineIdx} className="chat-content-list-item numbered">
-              <span className="number-badge">{orderedMatch[1]}.</span>
-              <span>
-                {parseInlineFormatting(orderedMatch[2])}
-                {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
-              </span>
-            </div>
-          );
-        }
-
-        if (!trimmed) {
-          return <div key={lineIdx} className="chat-content-spacer" />;
-        }
-
-        return (
-          <p key={lineIdx} className="chat-content-paragraph">
-            {parseInlineFormatting(line)}
-            {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
-          </p>
+        elements.push(
+          <div key={`table-${i}`} className="chat-table-wrapper">
+            <table className="chat-markdown-table">
+              <thead>
+                <tr>
+                  {headerRow.map((cell, cIdx) => (
+                    <th key={cIdx}>{parseInlineFormatting(cell)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dataRows.map((row, rIdx) => (
+                  <tr key={rIdx}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx}>{parseInlineFormatting(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         );
-      })}
-    </div>
-  );
+        continue;
+      }
+    }
+
+    // Headings: #, ##, ###, ####
+    if (trimmed.startsWith('# ')) {
+      elements.push(
+        <h3 key={i} className="chat-heading-h1">
+          {parseInlineFormatting(trimmed.replace(/^#\s+/, ''))}
+          {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+        </h3>
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('## ')) {
+      elements.push(
+        <h4 key={i} className="chat-heading-h2">
+          {parseInlineFormatting(trimmed.replace(/^##\s+/, ''))}
+          {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+        </h4>
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('### ')) {
+      elements.push(
+        <h5 key={i} className="chat-heading-h3">
+          {parseInlineFormatting(trimmed.replace(/^###\s+/, ''))}
+          {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+        </h5>
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith('#### ')) {
+      elements.push(
+        <h6 key={i} className="chat-heading-h4">
+          {parseInlineFormatting(trimmed.replace(/^####\s+/, ''))}
+          {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+        </h6>
+      );
+      i++;
+      continue;
+    }
+
+    // Horizontal divider
+    if (trimmed === '---' || trimmed === '***' || trimmed === '___') {
+      elements.push(<hr key={i} className="chat-content-divider" />);
+      i++;
+      continue;
+    }
+
+    // Unordered lists
+    if (trimmed.startsWith('- ') || trimmed.startsWith('• ') || trimmed.startsWith('* ')) {
+      const content = trimmed.replace(/^[-•*]\s+/, '');
+      elements.push(
+        <div key={i} className="chat-content-list-item">
+          <span className="bullet-dot">•</span>
+          <span>
+            {parseInlineFormatting(content)}
+            {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+          </span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Ordered lists
+    const orderedMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
+    if (orderedMatch) {
+      elements.push(
+        <div key={i} className="chat-content-list-item numbered">
+          <span className="number-badge">{orderedMatch[1]}.</span>
+          <span>
+            {parseInlineFormatting(orderedMatch[2])}
+            {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+          </span>
+        </div>
+      );
+      i++;
+      continue;
+    }
+
+    // Empty spacer
+    if (!trimmed) {
+      elements.push(<div key={i} className="chat-content-spacer" />);
+      i++;
+      continue;
+    }
+
+    // Standard paragraph
+    elements.push(
+      <p key={i} className="chat-content-paragraph">
+        {parseInlineFormatting(line)}
+        {isStreaming && isLastLine && <span className="typewriter-cursor">▌</span>}
+      </p>
+    );
+    i++;
+  }
+
+  return <div className="formatted-chat-text">{elements}</div>;
 }
 
 function parseInlineFormatting(str: string) {
-  const parts = str.split(/(\*\*.*?\*\*|\*.*?\*)/g);
+  // Matches **bold**, *italic*, `code`, and [E#] citation tags
+  const parts = str.split(/(\*\*.*?\*\*|\*.*?\*|`.*?`|\[E\d+\])/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith('*') && part.endsWith('*')) {
       return <em key={i}>{part.slice(1, -1)}</em>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={i} className="chat-inline-code">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (/^\[E\d+\]$/i.test(part)) {
+      return (
+        <span key={i} className="chat-inline-evidence-pill" title="Clinical Evidence Citation">
+          {part}
+        </span>
+      );
     }
     return part;
   });

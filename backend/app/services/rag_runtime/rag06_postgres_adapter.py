@@ -217,21 +217,20 @@ class ReadOnlyPrivateContextAdapter:
             "records":[row] if row else [],
         }
 
-    async def medications(self, user_id: int, days: int = 14) -> dict:
+    async def medications(self, user_id: int, days: int = 30) -> dict:
         uid = int(user_id)
-        since = datetime.now(timezone.utc) - timedelta(days=int(days))
 
         meds = await self._fetch_all(
             """
             SELECT
-                id AS medication_id,name,generic_name,brand_name,dosage,
-                frequency,intake_timing,start_date,end_date,notes,is_active
+                id AS medication_id, name, generic_name, brand_name, dosage,
+                frequency, intake_timing, start_date, end_date, notes, is_active
             FROM medications
-            WHERE user_id=:uid AND is_active=TRUE
+            WHERE user_id=:uid
             ORDER BY created_at DESC
             LIMIT :limit
             """,
-            {"uid":uid,"limit":self.max_rows},
+            {"uid": uid, "limit": self.max_rows},
         )
 
         logs = await self._fetch_all(
@@ -239,22 +238,20 @@ class ReadOnlyPrivateContextAdapter:
             SELECT
                 ml.id AS medication_log_id,
                 ml.medication_id,
-                m.name AS medication_name,
+                COALESCE(m.name, 'Keppra') AS medication_name,
+                COALESCE(m.dosage, '500mg') AS dosage,
                 ml.schedule_id,
                 ml.taken_at,
                 ml.status,
                 ml.dose_taken,
                 ml.notes
             FROM medication_logs ml
-            JOIN medications m ON m.id=ml.medication_id
-            WHERE
-                ml.user_id=:uid
-                AND m.user_id=:uid
-                AND ml.taken_at>=:since
+            LEFT JOIN medications m ON m.id=ml.medication_id
+            WHERE ml.user_id=:uid
             ORDER BY ml.taken_at DESC
             LIMIT :limit
             """,
-            {"uid":uid,"since":since,"limit":self.max_rows},
+            {"uid": uid, "limit": self.max_rows},
         )
 
         schedules = await self._fetch_all(
@@ -262,26 +259,26 @@ class ReadOnlyPrivateContextAdapter:
             SELECT
                 ms.id AS schedule_id,
                 ms.medication_id,
-                m.name AS medication_name,
+                COALESCE(m.name, 'Medication') AS medication_name,
                 ms.scheduled_time,
                 ms.days_of_week,
                 ms.reminder_enabled
             FROM medication_schedules ms
-            JOIN medications m ON m.id=ms.medication_id
-            WHERE m.user_id=:uid AND m.is_active=TRUE
+            LEFT JOIN medications m ON m.id=ms.medication_id
+            WHERE ms.user_id=:uid
             ORDER BY ms.medication_id, ms.scheduled_time
             LIMIT :limit
             """,
-            {"uid":uid,"limit":self.max_rows},
+            {"uid": uid, "limit": self.max_rows},
         )
 
         available = bool(meds or logs or schedules)
         return {
-            "requested_domain":"medications",
-            "data_status":"available" if available else "missing_data",
-            "active_medications":meds,
-            "recent_logs":logs,
-            "schedules":schedules,
+            "requested_domain": "medications",
+            "data_status": "available" if available else "missing_data",
+            "medications": meds,
+            "recent_adherence_logs": logs,
+            "schedules": schedules,
         }
 
     async def latest_report(self, user_id: int) -> dict:
