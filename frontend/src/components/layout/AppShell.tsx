@@ -65,7 +65,8 @@ export function AppShell() {
 
   // Only Patients have multi-tab navigation modules; Admins, Doctors, Caretakers get dedicated full-width consoles
   const userRole = user?.role?.toUpperCase();
-  const hasSidebar = userRole === 'PATIENT';
+  const isChatRoute = location.pathname === '/chat';
+  const hasSidebar = userRole === 'PATIENT' && !isChatRoute;
 
   // Auto-collapse the sidebar when visiting the profile page, and expand it elsewhere
   useEffect(() => {
@@ -241,12 +242,12 @@ export function AppShell() {
         <div className="app-topbar-floating-dock">
           <header className="app-topbar glass-dock-pipe">
             <div className="topbar-left">
-            {/* Topbar Brand for Single-Console Layouts (Admin / Doctor / Caretaker) */}
+            {/* Topbar Brand for Single-Console Layouts (Admin / Doctor / Caretaker / Chat) */}
             {!hasSidebar && (
               <BrandLogo
                 size="sm"
                 to="/dashboard"
-                subtitle={user?.role === 'ADMIN' ? 'Platform Governance' : 'Clinical System'}
+                subtitle={user?.role === 'ADMIN' ? 'Platform Governance' : user?.role === 'PATIENT' ? 'Neurology AI' : 'Clinical System'}
                 className="topbar-brand-logo"
               />
             )}
@@ -318,7 +319,7 @@ export function AppShell() {
                     title="Return to Main Workspace"
                   >
                     <ArrowLeft size={14} />
-                    <span>Dashboard</span>
+                    <span>{location.pathname === '/chat' ? 'Back to Dashboard' : 'Dashboard'}</span>
                   </button>
                   <span className="topbar-page-label">{getPageTitle()}</span>
                 </div>
