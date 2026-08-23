@@ -31,46 +31,33 @@ def _extract_json_object(text: str) -> str:
 
 def parse_answer_json(text: str) -> ParsedAnswer:
     try:
-        payload = json.loads(_extract_json_object(text))
+        payload = json.loads(_extract_json_object(text), strict=False)
     except Exception as exc:
         raise AnswerSchemaError(f"Invalid JSON: {exc}") from exc
 
     if not isinstance(payload, dict):
         raise AnswerSchemaError("Top-level model output must be a JSON object.")
 
-    required = {"answer", "citations", "used_private_context", "abstain"}
-    missing = sorted(required - set(payload))
-    extra = sorted(set(payload) - required)
-    if missing:
-        raise AnswerSchemaError(f"Missing keys: {missing}")
-    if extra:
-        raise AnswerSchemaError(f"Unexpected keys: {extra}")
-
-    if not isinstance(payload["answer"], str) or not payload["answer"].strip():
+    answer_val = payload.get("answer")
+    if not isinstance(answer_val, str) or not answer_val.strip():
         raise AnswerSchemaError("`answer` must be a non-empty string.")
-    if not isinstance(payload["citations"], list) or not all(
-        isinstance(x, str) for x in payload["citations"]
-    ):
-        raise AnswerSchemaError("`citations` must be list[str].")
-    if not isinstance(payload["used_private_context"], bool):
-        raise AnswerSchemaError("`used_private_context` must be boolean.")
-    if not isinstance(payload["abstain"], bool):
-        raise AnswerSchemaError("`abstain` must be boolean.")
 
-    # Normalize and de-duplicate model metadata while preserving its order.
-    seen = set()
+    raw_citations = payload.get("citations") or []
     citations = []
-    for item in payload["citations"]:
-        item = item.strip().upper()
-        if item and item not in seen:
-            seen.add(item)
-            citations.append(item)
+    if isinstance(raw_citations, list):
+        seen = set()
+        for item in raw_citations:
+            if isinstance(item, str):
+                norm = item.strip().upper()
+                if norm and norm not in seen:
+                    seen.add(norm)
+                    citations.append(norm)
 
     return ParsedAnswer(
-        answer=payload["answer"].strip(),
+        answer=answer_val.strip(),
         citations=citations,
-        used_private_context=payload["used_private_context"],
-        abstain=payload["abstain"],
+        used_private_context=bool(payload.get("used_private_context", False)),
+        abstain=bool(payload.get("abstain", False)),
     )
 
 
