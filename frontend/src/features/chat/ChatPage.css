@@ -731,41 +731,171 @@
 
 /* ── Markdown Tables ── */
 .chat-table-wrapper {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
-  margin: 8px 0;
-  border-radius: 12px;
+  margin: 14px 0;
+  border-radius: 14px;
   background: #ffffff;
-  border: 1px solid rgba(27, 67, 50, 0.1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  border: 1px solid rgba(27, 67, 50, 0.12);
+  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04), 0 2px 6px -1px rgba(27, 67, 50, 0.03);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(27, 67, 50, 0.2) transparent;
+}
+
+.chat-table-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+
+.chat-table-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-table-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(27, 67, 50, 0.2);
+  border-radius: 4px;
 }
 
 .chat-markdown-table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
   text-align: left;
 }
 
 .chat-markdown-table thead {
-  background: #edf1ee;
-  color: #1e3d2b;
-  font-weight: 700;
+  background: linear-gradient(180deg, #f0f7f3 0%, #e6f0eb 100%);
 }
 
 .chat-markdown-table th {
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(27, 67, 50, 0.12);
+  padding: 10px 16px;
+  color: #123e27;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid rgba(27, 67, 50, 0.18);
   white-space: nowrap;
 }
 
+.chat-markdown-table th:first-child {
+  border-top-left-radius: 13px;
+}
+
+.chat-markdown-table th:last-child {
+  border-top-right-radius: 13px;
+}
+
 .chat-markdown-table td {
-  padding: 7px 12px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-  color: #2d3748;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  color: #1e293b;
+  font-size: 12.5px;
+  white-space: nowrap;
+  vertical-align: middle;
+  transition: background 0.15s ease;
+}
+
+.chat-markdown-table tbody tr:hover td {
+  background: rgba(240, 253, 244, 0.55);
 }
 
 .chat-markdown-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.chat-markdown-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: 13px;
+}
+
+.chat-markdown-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: 13px;
+}
+
+/* Table File Badge Chip */
+.chat-table-file-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0f172a;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  padding: 3px 8px;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  white-space: nowrap;
+}
+
+.chat-table-file-badge .inline-table-file-icon {
+  color: #1b4332;
+  flex-shrink: 0;
+}
+
+/* Table Status Badges */
+.chat-table-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2.5px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.chat-table-status-badge.seizure {
+  color: #991b1b;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  box-shadow: 0 1px 2px rgba(185, 28, 28, 0.06);
+}
+
+.chat-table-status-badge.seizure .status-dot-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+}
+
+.chat-table-status-badge.normal {
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  box-shadow: 0 1px 2px rgba(22, 101, 52, 0.06);
+}
+
+.chat-table-status-badge.normal .status-dot-normal {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.chat-table-status-badge.completed {
+  color: #0369a1;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+}
+
+/* Table Ratio Chip */
+.chat-table-ratio-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background: #f1f5f9;
+  padding: 2px 7px;
+  border-radius: 5px;
 }
 
 .chat-markdown-table tbody tr:hover {

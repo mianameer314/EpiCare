@@ -21,6 +21,7 @@ import {
   Search,
   BookOpen,
   ExternalLink,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { chatApi, type ChatSessionOut, type ChatSource } from '../../api/chat';
@@ -138,7 +139,7 @@ function FormattedMessageText({ text, isStreaming }: { text: string; isStreaming
                 {dataRows.map((row, rIdx) => (
                   <tr key={rIdx}>
                     {row.map((cell, cIdx) => (
-                      <td key={cIdx}>{parseInlineFormatting(cell)}</td>
+                      <td key={cIdx}>{renderTableCell(cell)}</td>
                     ))}
                   </tr>
                 ))}
@@ -252,6 +253,49 @@ function FormattedMessageText({ text, isStreaming }: { text: string; isStreaming
   }
 
   return <div className="formatted-chat-text">{elements}</div>;
+}
+
+function renderTableCell(rawCell: string) {
+  const cell = rawCell.trim();
+  const clean = cell.replace(/^[*_`]+|[*_`]+$/g, '').trim();
+
+  // If cell is an EDF or data file (e.g. chb01_03.edf)
+  if (/\b[\w-]+\.(?:edf|csv|json|parquet|txt)\b/i.test(clean)) {
+    return (
+      <code className="chat-table-file-badge">
+        <FileText size={12} className="inline-table-file-icon" />
+        <span>{clean}</span>
+      </code>
+    );
+  }
+
+  // If cell is a prediction outcome (seizure vs non-seizure / normal)
+  if (/^seizure$/i.test(clean)) {
+    return (
+      <span className="chat-table-status-badge seizure">
+        <span className="status-dot-pulse" /> Seizure
+      </span>
+    );
+  }
+
+  if (/^(non-seizure|normal|no seizure)$/i.test(clean)) {
+    return (
+      <span className="chat-table-status-badge normal">
+        <span className="status-dot-normal" /> Normal
+      </span>
+    );
+  }
+
+  if (/^completed$/i.test(clean)) {
+    return <span className="chat-table-status-badge completed">Completed</span>;
+  }
+
+  // If cell is a numerical ratio like 360 / 360
+  if (/^\d+\s*\/\s*\d+$/.test(clean)) {
+    return <span className="chat-table-ratio-chip">{clean}</span>;
+  }
+
+  return parseInlineFormatting(cell);
 }
 
 function parseInlineFormatting(str: string) {
