@@ -358,58 +358,49 @@ class EpiCareRAGRuntime:
             raw = await asyncio.to_thread(llm.complete, messages, False)
             candidate = raw.text.strip()
 
-            parsed = None
+            # Cleanly extract the answer from JSON or direct markdown
+            clean_candidate = re.sub(r"^```(?:json|markdown)?\s*", "", candidate, flags=re.I)
+            clean_candidate = re.sub(r"\s*```$", "", clean_candidate).strip()
+            answer_text = ""
+
             try:
-                parsed = parse_answer_json(candidate)
-            except AnswerSchemaError:
-                # Direct extraction if LLM emitted raw markdown/text
-                clean_text = re.sub(r"^```json\s*", "", candidate, flags=re.I)
-                clean_text = re.sub(r"\s*```$", "", clean_text)
-                if "{" in clean_text and "answer" in clean_text:
+                data = json.loads(clean_candidate, strict=False)
+                if isinstance(data, dict) and data.get("answer"):
+                    answer_text = str(data["answer"]).strip()
+            except Exception:
+                pass
+
+            if not answer_text:
+                first, last = clean_candidate.find("{"), clean_candidate.rfind("}")
+                if first != -1 and last > first:
                     try:
-                        extracted = json.loads(clean_text[clean_text.find("{"):clean_text.rfind("}")+1])
-                        if isinstance(extracted, dict) and extracted.get("answer"):
-                            from .answer_schema import ParsedAnswer
-                            parsed = ParsedAnswer(
-                                answer=extracted["answer"],
-                                citations=extracted.get("citations", []),
-                                used_private_context=bool(extracted.get("used_private_context", False)),
-                                abstain=bool(extracted.get("abstain", False)),
-                            )
+                        data = json.loads(clean_candidate[first:last+1], strict=False)
+                        if isinstance(data, dict) and data.get("answer"):
+                            answer_text = str(data["answer"]).strip()
                     except Exception:
                         pass
 
-            if parsed and parsed.answer:
+            if not answer_text:
+                if clean_candidate.startswith("{") and '"answer"' in clean_candidate:
+                    m = re.search(r'"answer"\s*:\s*"(.*)', clean_candidate, re.DOTALL)
+                    if m:
+                        content = m.group(1)
+                        content = re.sub(r'",\s*"(?:citations|used_private_context|abstain)".*$', "", content, flags=re.DOTALL)
+                        content = re.sub(r'"\s*}\s*$', "", content)
+                        answer_text = content.replace('\\"', '"').replace('\\n', '\n').replace('\\t', '\t').strip()
+
+            if not answer_text:
+                answer_text = clean_candidate
+
+            if answer_text and len(answer_text.strip()) > 15:
                 return {
-                    "answer": parsed.answer,
+                    "answer": answer_text.strip(),
                     "sources": source_cards,
                     "route": route,
                     "safety_state": safety_state,
                     "abstain": False,
                     "response_mode": "llm_grounded",
                 }
-
-            # If candidate text exists, extract the answer field via regex or use clean candidate text
-            if candidate:
-                clean_ans = candidate
-                if "{" in candidate and '"answer"' in candidate:
-                    match = re.search(r'"answer"\s*:\s*"((?:[^"\\]|\\.)*)"', candidate, re.DOTALL)
-                    if match:
-                        try:
-                            clean_ans = json.loads(f'"{match.group(1)}"')
-                        except Exception:
-                            clean_ans = match.group(1).replace('\\n', '\n').replace('\\"', '"')
-                clean_ans = re.sub(r"^```(?:json|markdown)?\s*", "", clean_ans, flags=re.I)
-                clean_ans = re.sub(r"\s*```$", "", clean_ans)
-                if len(clean_ans.strip()) > 15:
-                    return {
-                        "answer": clean_ans.strip(),
-                        "sources": source_cards,
-                        "route": route,
-                        "safety_state": safety_state,
-                        "abstain": False,
-                        "response_mode": "llm_grounded_extracted",
-                    }
 
         except Exception as exc:
             logger.error(f"[RAG] LLM runtime invocation error: {exc}")
