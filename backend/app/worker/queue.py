@@ -34,7 +34,6 @@ async def get_redis_client() -> aioredis.Redis | None:
                 settings.REDIS_URL,
                 decode_responses=True,
                 socket_connect_timeout=REDIS_CONNECT_TIMEOUT_SEC,
-                socket_timeout=REDIS_CONNECT_TIMEOUT_SEC,
             )
         except Exception as exc:
             logger.warning("Redis client initialization failed: %s", exc)

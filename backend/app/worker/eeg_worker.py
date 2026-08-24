@@ -13,6 +13,8 @@ import signal
 import sys
 from typing import Any
 
+import redis.asyncio as aioredis
+
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.eeg_session import EegSession
@@ -71,18 +73,34 @@ async def process_job(payload: dict[str, Any], semaphore: asyncio.Semaphore) -> 
 async def worker_loop() -> None:
     """Main consumer loop polling tasks from Redis."""
     logger.info("EpiCare EEG Worker starting (Concurrency: %d, Redis: %s)", WORKER_CONCURRENCY, settings.REDIS_URL)
-    client = await get_redis_client()
-    if client is None:
-        logger.error("Could not connect to Redis broker at %s. Exiting worker.", settings.REDIS_URL)
-        return
-
+    
     semaphore = asyncio.Semaphore(WORKER_CONCURRENCY)
     running_tasks: set[asyncio.Task] = set()
 
-    logger.info("Worker ready and listening on queue '%s'", REDIS_EEG_QUEUE_KEY)
+    # Wait for Redis connection
+    while not _shutdown_event.is_set():
+        try:
+            client = await get_redis_client()
+            if client:
+                await client.ping()
+                break
+        except Exception:
+            pass
+        logger.warning("Redis broker is currently offline at %s. Retrying in 5 seconds...", settings.REDIS_URL)
+        await asyncio.sleep(5.0)
+
+    if _shutdown_event.is_set():
+        return
+
+    logger.info("Worker successfully connected to Redis! Listening on queue '%s'", REDIS_EEG_QUEUE_KEY)
 
     while not _shutdown_event.is_set():
         try:
+            client = await get_redis_client()
+            if client is None:
+                await asyncio.sleep(2.0)
+                continue
+
             # BLPOP with 1-second timeout allows checking _shutdown_event
             result = await client.blpop(REDIS_EEG_QUEUE_KEY, timeout=1.0)
             if result is None:
@@ -98,6 +116,9 @@ async def worker_loop() -> None:
 
         except asyncio.CancelledError:
             break
+        except (aioredis.ConnectionError, aioredis.TimeoutError) as exc:
+            logger.warning("Redis connection lost (%s). Reconnecting in 3s...", exc)
+            await asyncio.sleep(3.0)
         except Exception as exc:
             logger.error("Worker loop exception: %s", exc)
             await asyncio.sleep(1.0)
