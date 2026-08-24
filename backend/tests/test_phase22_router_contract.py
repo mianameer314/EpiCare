@@ -10,13 +10,8 @@ from app.services.eeg_preprocessing import (
 
 
 def _version_dir() -> Path:
-    return (
-        Path(__file__).resolve().parents[2]
-        / "models"
-        / "seizure_detector"
-        / "versions"
-        / "v1"
-    )
+    from app.ml.model_registry import resolve_model_root
+    return resolve_model_root() / "versions" / "v1"
 
 
 def test_router_assets_are_complete_and_frozen() -> None:

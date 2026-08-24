@@ -14,11 +14,8 @@ EXPECTED_ONNX_SHA = (
 
 
 def _registry_root() -> Path:
-    return (
-        Path(__file__).resolve().parents[2]
-        / "models"
-        / "seizure_detector"
-    )
+    from app.ml.model_registry import resolve_model_root
+    return resolve_model_root()
 
 
 def test_registry_and_loader_accept_phase21_5_package() -> None:

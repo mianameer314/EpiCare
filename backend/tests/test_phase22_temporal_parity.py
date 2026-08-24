@@ -8,13 +8,8 @@ from app.ml.inference import apply_temporal_policy
 
 
 def _version_dir() -> Path:
-    return (
-        Path(__file__).resolve().parents[2]
-        / "models"
-        / "seizure_detector"
-        / "versions"
-        / "v1"
-    )
+    from app.ml.model_registry import resolve_model_root
+    return resolve_model_root() / "versions" / "v1"
 
 
 def test_frozen_temporal_fixture_parity() -> None:

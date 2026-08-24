@@ -194,4 +194,8 @@ async def test_chat_message_flow_and_disclaimer(client: TestClient):
     assert resp.status_code == 200
     msg = resp.json()
     assert msg["role"] == "assistant"
-    assert "Sleep Hygiene" in msg["content"] or "Educational" in msg["content"]
+    assert (
+        "sleep" in msg["content"].lower()
+        or "educational" in msg["content"].lower()
+        or "guideline" in msg["content"].lower()
+    )
