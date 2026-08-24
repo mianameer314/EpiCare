@@ -66,4 +66,11 @@ export const dashboardApi = {
       return { items: [], total: 0, page: 1, per_page: perPage, total_pages: 0 };
     }
   },
+
+  exportPdf: async (params?: { patient_user_id?: number }): Promise<Blob> => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.getBlob(`/dashboard/export-pdf${qs ? `?${qs}` : ''}`);
+  },
 };

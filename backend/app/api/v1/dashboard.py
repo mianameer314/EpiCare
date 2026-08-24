@@ -9,12 +9,16 @@ from app.api.deps import DbDep, TargetPatientIdForRead
 from app.models.enums import UserRole
 from app.models.prediction import Prediction
 from app.models.lifestyle import SleepLog, LifestyleLog, TriggerLog
-from app.models.medication import MedicationLog
+from app.models.user import User
+from app.models.patient_profile import PatientProfile
+from app.models.medication import Medication, MedicationLog
+from app.models.ai_report import AiReport
 from app.models.seizure import ManualSeizureLog
 from app.schemas.base import StrictModel
 from app.models.eeg_session import EegSession
 from app.models.recommendation import Recommendation
 from app.schemas.recommendation import RecommendationOut
+from app.services.pdf_report import generate_clinical_dossier_pdf
 
 router = APIRouter(prefix="/dashboard", tags=["🤒 Patient - Dashboard"])
 
@@ -256,77 +260,72 @@ async def get_dashboard_stats(db: DbDep, target_user_id: TargetPatientIdForRead)
 @router.get(
     "/export-pdf",
     tags=["🤒 Patient - Dashboard"],
-    summary="Export PDF Summary for Neurologist",
-    description="Generates a downloadable PDF report summarizing the patient's seizure history, medication adherence, and lifestyle trends.",
+    summary="Export Comprehensive Clinical PDF Dossier",
+    description="Generates an aesthetic, clinical-grade PDF dossier summarizing patient profile, seizure history, active prescriptions, EEG diagnostics, lifestyle, and AI recommendations.",
 )
 async def export_dashboard_pdf(db: DbDep, target_user_id: TargetPatientIdForRead):
-    from fpdf import FPDF
-    
-    # Get the stats first
+    # 1. Fetch live aggregated statistics
     stats = await get_dashboard_stats(db, target_user_id)
     
-    pdf = FPDF()
-    pdf.add_page()
-    pdf.set_font("helvetica", "B", 16)
-    pdf.cell(0, 10, "EpiCare Patient Summary Report", new_x="LMARGIN", new_y="NEXT", align="C")
+    # 2. Fetch patient user & profile
+    patient_user = (await db.execute(select(User).where(User.id == target_user_id))).scalar_one_or_none()
+    patient_profile = (await db.execute(select(PatientProfile).where(PatientProfile.user_id == target_user_id))).scalar_one_or_none()
     
-    pdf.set_font("helvetica", "", 12)
-    pdf.cell(0, 10, f"Generated on: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
+    # 3. Fetch active medications
+    active_meds = (await db.execute(
+        select(Medication)
+        .where(Medication.user_id == target_user_id, Medication.is_active == True)
+        .order_by(Medication.created_at.desc())
+    )).scalars().all()
     
-    # Seizures Section
-    pdf.set_font("helvetica", "B", 14)
-    pdf.cell(0, 10, "1. Seizure Analytics", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 12)
-    pdf.cell(0, 10, f"- Total Seizures (Past 30 Days): {stats.total_seizures_past_30_days}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Total Seizures (All Time): {stats.total_seizures_all_time}", new_x="LMARGIN", new_y="NEXT")
-    days_since = str(stats.days_since_last_seizure) if stats.days_since_last_seizure is not None else "N/A"
-    pdf.cell(0, 10, f"- Days Since Last Seizure: {days_since}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Common Seizure Types: {', '.join(stats.most_common_seizure_types) if stats.most_common_seizure_types else 'None'}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Recent Auras: {', '.join(stats.recent_auras) if stats.recent_auras else 'None'}", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
+    # 4. Fetch recent detailed manual seizure logs
+    recent_seizures = (await db.execute(
+        select(ManualSeizureLog)
+        .where(ManualSeizureLog.user_id == target_user_id)
+        .order_by(ManualSeizureLog.occurred_at.desc())
+        .limit(10)
+    )).scalars().all()
     
-    # Medication Section
-    pdf.set_font("helvetica", "B", 14)
-    pdf.cell(0, 10, "2. Medication Adherence", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 12)
-    pdf.cell(0, 10, f"- Overall Adherence (30 Days): {stats.medication_adherence_percent}%", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Doses Taken: {stats.medications_taken} | Missed: {stats.medications_missed}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Current Streak: {stats.medication_streak} consecutive days", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
+    # 5. Fetch latest EEG session and prediction
+    latest_eeg = (await db.execute(
+        select(EegSession)
+        .where(EegSession.user_id == target_user_id)
+        .order_by(EegSession.created_at.desc())
+        .limit(1)
+    )).scalar_one_or_none()
     
-    # Lifestyle Section
-    pdf.set_font("helvetica", "B", 14)
-    pdf.cell(0, 10, "3. Lifestyle & Triggers", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 12)
-    pdf.cell(0, 10, f"- Average Sleep: {stats.avg_sleep_hours} hours/night", new_x="LMARGIN", new_y="NEXT")
-    stress = str(stats.avg_stress_level) if stats.avg_stress_level is not None else "N/A"
-    pdf.cell(0, 10, f"- Average Stress Level: {stress}/5", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 10, f"- Most Frequent Triggers: {', '.join(stats.most_frequent_triggers) if stats.most_frequent_triggers else 'None'}", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(5)
-    
-    # Recommendations
-    pdf.set_font("helvetica", "B", 14)
-    pdf.cell(0, 10, "4. AI Recommendations", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 12)
-    if stats.recommendations:
-        for rec in stats.recommendations:
-            # Simple handling of long text
-            pdf.set_font("helvetica", "B", 12)
-            pdf.multi_cell(0, 8, f"* {rec.title}", new_x="LMARGIN", new_y="NEXT")
-            pdf.set_font("helvetica", "", 12)
-            pdf.multi_cell(0, 8, f"  {rec.body}", new_x="LMARGIN", new_y="NEXT")
-    else:
-        pdf.cell(0, 10, "No recommendations generated.", new_x="LMARGIN", new_y="NEXT")
-    
-    # Output PDF to bytes
-    pdf_bytes = pdf.output()
-    if isinstance(pdf_bytes, str):
-        # fpdf2 might return string depending on python version, fallback to bytes
-        pdf_bytes = pdf_bytes.encode('latin1')
+    latest_pred = None
+    latest_ai_report = None
+    if latest_eeg:
+        latest_pred = (await db.execute(
+            select(Prediction)
+            .where(Prediction.session_id == latest_eeg.id)
+            .order_by(Prediction.created_at.desc())
+            .limit(1)
+        )).scalar_one_or_none()
         
+        if latest_pred:
+            latest_ai_report = (await db.execute(
+                select(AiReport)
+                .where(AiReport.prediction_id == latest_pred.id)
+                .limit(1)
+            )).scalar_one_or_none()
+
+    # 6. Generate comprehensive clinical PDF
+    pdf_bytes = generate_clinical_dossier_pdf(
+        patient_user=patient_user,
+        patient_profile=patient_profile,
+        stats=stats,
+        active_medications=list(active_meds),
+        recent_seizures=list(recent_seizures),
+        latest_eeg_session=latest_eeg,
+        latest_prediction=latest_pred,
+        latest_ai_report=latest_ai_report,
+        recommendations=stats.recommendations,
+    )
+    
     return StreamingResponse(
         io.BytesIO(pdf_bytes),
         media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename=EpiCare_Report_{datetime.now().strftime('%Y%m%d')}.pdf"}
+        headers={"Content-Disposition": f"attachment; filename=EpiCare_Clinical_Report_{datetime.now().strftime('%Y%m%d')}.pdf"}
     )
