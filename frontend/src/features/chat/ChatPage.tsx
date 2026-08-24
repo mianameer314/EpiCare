@@ -361,6 +361,11 @@ export function ChatPage() {
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const activeSessionIdRef = useRef<number | null>(activeSessionId);
+
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
 
   const fetchSessions = useCallback(async () => {
     try {
@@ -469,7 +474,16 @@ export function ChatPage() {
     fullText: string,
     sources?: ChatSource[],
     createdAt?: string,
+    targetSessionId?: number | null,
   ) => {
+    // Only stream if the user is still on the session where this reply belongs
+    if (
+      activeSessionIdRef.current !== targetSessionId &&
+      !(targetSessionId === null && activeSessionIdRef.current === null)
+    ) {
+      return;
+    }
+
     // Split into tokens/words preserving whitespace
     const tokens = fullText.split(/(\s+)/);
     let accumulated = '';
@@ -486,6 +500,15 @@ export function ChatPage() {
     setMessages((prev) => [...prev, initialMsg]);
 
     const timer = setInterval(() => {
+      // If user switches away during typewriter effect, cancel and don't write to wrong session
+      if (
+        activeSessionIdRef.current !== targetSessionId &&
+        !(targetSessionId === null && activeSessionIdRef.current === null)
+      ) {
+        clearInterval(timer);
+        return;
+      }
+
       if (idx < tokens.length) {
         accumulated += tokens[idx];
         idx++;
@@ -511,6 +534,8 @@ export function ChatPage() {
     const text = (textToSend || input).trim();
     if (!text || isTyping) return;
 
+    const sessionAtSend = activeSessionId; // null if new discussion, or session ID number
+
     const tempUserMsg: Message = {
       id: String(Date.now()),
       sender: 'user',
@@ -524,52 +549,68 @@ export function ChatPage() {
     setIsTyping(true);
 
     try {
-      const res = await chatApi.sendMessage(text, activeSessionId || undefined);
+      const res = await chatApi.sendMessage(text, sessionAtSend || undefined);
       setIsTyping(false);
 
-      const aiMsgId = String(res.id || Date.now() + 1);
-      streamAiResponse(aiMsgId, res.content, res.sources || undefined, res.created_at);
+      // Check if user is still on the same session where they typed the question
+      const isStillOnSameSession =
+        (sessionAtSend === null && activeSessionIdRef.current === null) ||
+        (sessionAtSend !== null && activeSessionIdRef.current === sessionAtSend);
 
-      if (!activeSessionId && res.session_id) {
-        setActiveSessionId(res.session_id);
-        fetchSessions();
+      if (isStillOnSameSession) {
+        const aiMsgId = String(res.id || Date.now() + 1);
+        streamAiResponse(aiMsgId, res.content, res.sources || undefined, res.created_at, sessionAtSend);
+
+        if (!sessionAtSend && res.session_id) {
+          setActiveSessionId(res.session_id);
+          fetchSessions();
+        } else {
+          // Optimistically update active session preview and bump it to top without full refetch
+          setSessions((prev) => {
+            const target = prev.find((s) => s.id === res.session_id);
+            if (!target) return prev;
+            const updated = {
+              ...target,
+              last_message: res.content,
+              message_count: (target.message_count || 0) + 2,
+              updated_at: res.created_at || new Date().toISOString(),
+            };
+            return [updated, ...prev.filter((s) => s.id !== res.session_id)];
+          });
+        }
       } else {
-        // Optimistically update active session preview and bump it to top without network refetch
-        setSessions((prev) => {
-          const target = prev.find((s) => s.id === res.session_id);
-          if (!target) return prev;
-          const updated = {
-            ...target,
-            last_message: res.content,
-            message_count: (target.message_count || 0) + 2,
-            updated_at: res.created_at || new Date().toISOString(),
-          };
-          return [updated, ...prev.filter((s) => s.id !== res.session_id)];
-        });
+        // User switched conversations while AI was generating: refresh sidebar quietly
+        fetchSessions();
       }
     } catch {
       setIsTyping(false);
-      let fallbackText =
-        "### 🛡️ Clinical Assistant Guidance\n\n" +
-        "Maintaining regular antiepileptic medication schedules, getting consistent restorative sleep, and avoiding individualized triggers are fundamental to stabilizing the seizure threshold.\n\n" +
-        "*In an acute medical emergency, call 1122 or trigger your Emergency SOS.*";
+      const isStillOnSameSession =
+        (sessionAtSend === null && activeSessionIdRef.current === null) ||
+        (sessionAtSend !== null && activeSessionIdRef.current === sessionAtSend);
 
-      const lower = text.toLowerCase();
-      if (lower.includes('first aid') || lower.includes('tonic')) {
-        fallbackText =
-          "### 🛡️ Seizure First Aid (CARE Steps)\n\n" +
-          "1. **Cushion Head:** Place something soft beneath their head.\n" +
-          "2. **Turn on Recovery Side:** Roll onto lateral recovery position to keep airway clear.\n" +
-          "3. **Time Duration:** Note exact start time.\n" +
-          "4. **NEVER** put objects or spoons into the mouth, and **NEVER** restrain movement.";
-      } else if (lower.includes('miss') || lower.includes('dose')) {
-        fallbackText =
-          "### 💊 Missed Dose Guidance\n\n" +
-          "Take the missed dose as soon as you remember unless it is almost time for your next scheduled dose. **Never double up** doses.";
+      if (isStillOnSameSession) {
+        let fallbackText =
+          "### 🛡️ Clinical Assistant Guidance\n\n" +
+          "Maintaining regular antiepileptic medication schedules, getting consistent restorative sleep, and avoiding individualized triggers are fundamental to stabilizing the seizure threshold.\n\n" +
+          "*In an acute medical emergency, call 1122 or trigger your Emergency SOS.*";
+
+        const lower = text.toLowerCase();
+        if (lower.includes('first aid') || lower.includes('tonic')) {
+          fallbackText =
+            "### 🛡️ Seizure First Aid (CARE Steps)\n\n" +
+            "1. **Cushion Head:** Place something soft beneath their head.\n" +
+            "2. **Turn on Recovery Side:** Roll onto lateral recovery position to keep airway clear.\n" +
+            "3. **Time Duration:** Note exact start time.\n" +
+            "4. **NEVER** put objects or spoons into the mouth, and **NEVER** restrain movement.";
+        } else if (lower.includes('miss') || lower.includes('dose')) {
+          fallbackText =
+            "### 💊 Missed Dose Guidance\n\n" +
+            "Take the missed dose as soon as you remember unless it is almost time for your next scheduled dose. **Never double up** doses.";
+        }
+
+        const fallbackId = String(Date.now() + 1);
+        streamAiResponse(fallbackId, fallbackText, undefined, undefined, sessionAtSend);
       }
-
-      const fallbackId = String(Date.now() + 1);
-      streamAiResponse(fallbackId, fallbackText);
     }
   };
 
