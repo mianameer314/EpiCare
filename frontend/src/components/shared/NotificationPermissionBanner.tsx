@@ -5,6 +5,7 @@ import {
   registerFcmDeviceToken,
   requestPushNotificationPermission,
 } from '../../services/firebase';
+import { getAccessToken } from '../../api/client';
 import './NotificationPermissionBanner.css';
 
 /**
@@ -70,7 +71,7 @@ export function NotificationPermissionBanner() {
         // Token failed — but permission might be granted already.
         // Try to get token directly and register it.
         const directToken = await getFcmToken();
-        if (directToken && localStorage.getItem('access_token')) {
+        if (directToken && getAccessToken()) {
           await registerFcmDeviceToken(directToken);
           markEnabled();
         } else {

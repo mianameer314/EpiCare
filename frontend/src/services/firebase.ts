@@ -1,4 +1,4 @@
-import { apiClient } from '../api/client';
+import { apiClient, getAccessToken } from '../api/client';
 
 export interface FirebaseClientConfig {
   apiKey: string;
@@ -190,7 +190,7 @@ export async function requestPushNotificationPermission(): Promise<string | null
     const token = await getFcmToken();
     if (token) {
       // Only sync with the backend when there is an active session.
-      if (localStorage.getItem('access_token')) {
+      if (getAccessToken()) {
         await registerFcmDeviceToken(token);
       }
       return token;

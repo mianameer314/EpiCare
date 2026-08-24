@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { apiClient } from '../api/client';
+import { apiClient, setAccessToken } from '../api/client';
 import type { User } from '../types/auth';
 import { requestPushNotificationPermission } from '../services/firebase';
 
 /* ────────────────────────────────────────────────────
-   Auth Context — token lifecycle, user state, RBAC & persistence
+   Auth Context — in-memory token lifecycle, user state & RBAC (Finding 2)
+   Tokens are NEVER stored in localStorage.
    ──────────────────────────────────────────────────── */
 
 interface AuthState {
@@ -22,8 +23,6 @@ interface AuthContextValue extends AuthState {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
-const TOKEN_KEY = 'access_token';
-const REFRESH_KEY = 'refresh_token';
 const USER_KEY = 'auth_user';
 
 function getInitialUser(): User | null {
@@ -36,36 +35,26 @@ function getInitialUser(): User | null {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const initialToken = localStorage.getItem(TOKEN_KEY);
   const initialUser = getInitialUser();
 
   const [state, setState] = useState<AuthState>({
     user: initialUser,
-    isAuthenticated: !!(initialToken && initialUser),
-    isLoading: !!initialToken && !initialUser,
+    isAuthenticated: false,
+    isLoading: true,
   });
 
-  /* ── Bootstrap & Sync: Validate existing session with backend ── */
+  /* ── Bootstrap & Sync: Validate existing session via HttpOnly cookie ── */
   const refreshUser = useCallback(async () => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      localStorage.removeItem(USER_KEY);
-      setState({ user: null, isAuthenticated: false, isLoading: false });
-      return;
-    }
-
     try {
+      // apiClient.get('/auth/me') automatically triggers cookie-based refresh if memory token is empty
       const user = await apiClient.get<User>('/auth/me');
       localStorage.setItem(USER_KEY, JSON.stringify(user));
       setState({ user, isAuthenticated: true, isLoading: false });
       requestPushNotificationPermission().catch(() => {});
     } catch {
-      // If token expired and refresh failed, clear local session
-      const currentToken = localStorage.getItem(TOKEN_KEY);
-      if (!currentToken) {
-        localStorage.removeItem(USER_KEY);
-        setState({ user: null, isAuthenticated: false, isLoading: false });
-      }
+      setAccessToken(null);
+      localStorage.removeItem(USER_KEY);
+      setState({ user: null, isAuthenticated: false, isLoading: false });
     }
   }, []);
 
@@ -73,21 +62,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
-  // Register push notifications on startup whenever a session exists, even if
-  // the /auth/me bootstrap is slow or the backend is cold-starting. This is
-  // what makes SOS / reminder push arrive with the screen off or app closed.
-  useEffect(() => {
-    if (localStorage.getItem(TOKEN_KEY)) {
-      requestPushNotificationPermission().catch(() => {});
-    }
-  }, []);
-
   /* ── Login ── */
   const login = useCallback(async (email: string, password: string) => {
-    const res = await apiClient.post<{ access_token: string; refresh_token?: string; token_type: string }>('/auth/login', { email, password });
-    localStorage.setItem(TOKEN_KEY, res.access_token);
-    // Refresh token is maintained securely in HttpOnly epicare_refresh cookie (Finding 2)
-    localStorage.removeItem(REFRESH_KEY);
+    const res = await apiClient.post<{ access_token: string; token_type: string }>('/auth/login', { email, password });
+    // In-memory token storage (Finding 2)
+    setAccessToken(res.access_token);
+
+    // Clean up any legacy localStorage tokens from previous sessions
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+
     const user = await apiClient.get<User>('/auth/me');
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     setState({ user, isAuthenticated: true, isLoading: false });
@@ -97,8 +81,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /* ── Logout ── */
   const logout = useCallback(() => {
     apiClient.post('/auth/logout').catch(() => {});
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_KEY);
+    setAccessToken(null);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
     localStorage.removeItem(USER_KEY);
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);

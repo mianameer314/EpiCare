@@ -42,59 +42,68 @@ function extractErrorMessage(errorData: any, defaultMessage: string): string {
   return defaultMessage;
 }
 
+// ── In-Memory Token Storage (Finding 2 — OWASP Session Security) ──
+// Access tokens are kept in JavaScript memory only (never written to localStorage)
+let inMemoryAccessToken: string | null = null;
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
 // Single-flight token refresh: concurrent 401s share one refresh attempt.
 let refreshPromise: Promise<string | null> | null = null;
 
 /**
- * Attempt to refresh the access token using the stored refresh token.
+ * Attempt to refresh the access token using the secure HttpOnly cookie.
  *
  * Returns the new access token on success, or null when the refresh could
- * not complete. The session is ONLY wiped when the server definitively
- * rejects the refresh token (401/403). Transient failures — network errors,
- * 5xx, rate limits — keep the stored tokens so a cold-starting backend or a
- * mobile network blip never silently logs the user out.
+ * not complete. The in-memory session is wiped when the server definitively
+ * rejects the refresh token (401/403). Transient failures (network errors,
+ * 5xx, rate limits) keep the in-memory token.
  */
-async function handleTokenRefresh(): Promise<string | null> {
+export async function handleTokenRefresh(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       let res: Response;
-      const refreshToken = localStorage.getItem('refresh_token');
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (refreshToken) {
-        headers['Authorization'] = `Bearer ${refreshToken}`;
-      }
-
       try {
         res = await fetch(`${API_BASE_URL}/auth/refresh`, {
           method: 'POST',
           credentials: 'include',
-          headers,
+          headers: {
+            'Content-Type': 'application/json',
+          },
         });
       } catch {
-        // Network error (backend cold-start, offline) — keep the session.
+        // Network error (backend cold-start, offline) — keep in-memory state.
         return null;
       }
 
       if (res.status === 401 || res.status === 403) {
         // Refresh token definitively rejected — session is dead.
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
+        setAccessToken(null);
         localStorage.removeItem('auth_user');
         return null;
       }
 
       if (!res.ok) {
-        // 5xx / rate limited — transient, keep the session.
+        // 5xx / rate limited — transient failure
         return null;
       }
 
-      const data = await res.json();
-      if (data.access_token) {
-        localStorage.setItem('access_token', data.access_token);
-        return data.access_token;
+      try {
+        const data = await res.json();
+        if (data.access_token) {
+          setAccessToken(data.access_token);
+          return data.access_token;
+        }
+      } catch {
+        return null;
       }
+
       return null;
     })().finally(() => {
       refreshPromise = null;
@@ -105,7 +114,20 @@ async function handleTokenRefresh(): Promise<string | null> {
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
-  const token = localStorage.getItem('access_token');
+  let token = getAccessToken();
+
+  // If memory token is not set and endpoint requires auth, attempt refresh from HttpOnly cookie
+  const isPublicAuthEndpoint =
+    endpoint.startsWith('/auth/login') ||
+    endpoint.startsWith('/auth/register') ||
+    endpoint.startsWith('/auth/refresh') ||
+    endpoint.startsWith('/auth/forgot') ||
+    endpoint.startsWith('/auth/verify') ||
+    endpoint.startsWith('/auth/resend');
+
+  if (!token && !isPublicAuthEndpoint && retryCount === 0) {
+    token = await handleTokenRefresh();
+  }
 
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
@@ -150,13 +172,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
       return request<T>(endpoint, { ...options, headers }, retryCount + 1);
     }
 
-    // Wipe the session ONLY when the refresh token was definitively
-    // rejected (it was removed from storage). On transient failures the
-    // tokens stay, so the user is not force-logged-out.
-    if (!localStorage.getItem('refresh_token')) {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('auth_user');
-    }
+    setAccessToken(null);
+    localStorage.removeItem('auth_user');
   }
 
   if (!response.ok) {
@@ -181,21 +198,34 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
 }
 
 async function requestBlob(endpoint: string, options: RequestInit = {}, retryCount = 0): Promise<Blob> {
-  const token = localStorage.getItem('access_token');
+  let token = getAccessToken();
+  if (!token && !endpoint.includes('/auth/')) {
+    token = await handleTokenRefresh();
+  }
+
   const headers = new Headers(options.headers);
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, { ...options, method: 'GET', headers });
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      method: 'GET',
+      credentials: options.credentials || 'include',
+      headers,
+    });
   } catch (err: any) {
     throw new ApiError(0, 'Unable to connect to the server. Please ensure the backend is running.', err);
   }
 
   if (response.status === 401 && retryCount === 0 && !endpoint.includes('/auth/')) {
     const newToken = await handleTokenRefresh();
-    if (newToken) return requestBlob(endpoint, options, retryCount + 1);
+    if (newToken) {
+      headers.set('Authorization', `Bearer ${newToken}`);
+      return requestBlob(endpoint, { ...options, headers }, retryCount + 1);
+    }
   }
+
   if (!response.ok) {
     let errorData = null;
     try { errorData = await response.json(); } catch { /* non-JSON error */ }
