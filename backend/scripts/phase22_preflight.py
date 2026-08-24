@@ -45,7 +45,7 @@ def main() -> int:
     print("    threshold:", loader.config.threshold)
     print("    root:", loader.package.root)
 
-    with np.load(loader.package.model_fixture_path, allow_pickle=True) as z:
+    with np.load(loader.package.model_fixture_path, allow_pickle=False) as z:
         fixture_x = np.asarray(z["spectrogram"], dtype=np.float32)
         expected = np.asarray(z["expected_probability"], dtype=np.float32)
 

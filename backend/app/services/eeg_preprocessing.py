@@ -92,8 +92,15 @@ def _load_serving_assets(package_root: str) -> dict[str, Any]:
 
     with np.load(
         root / "universal_router_parameters.npz",
-        allow_pickle=True,
+        allow_pickle=False,
     ) as z:
+        required_router_keys = {"feature_columns", "classes", "scaler_mean", "scaler_scale", "coef", "intercept", "ood_min_distance_threshold"}
+        if not required_router_keys.issubset(z.files):
+            raise ValueError("Universal router parameters artifact schema is incomplete")
+        for key in required_router_keys - {"feature_columns", "classes"}:
+            if z[key].dtype.kind not in {"b", "i", "u", "f"}:
+                raise ValueError(f"Non-numeric array in router parameters: {key}")
+
         router = {
             "feature_columns": [str(v) for v in z["feature_columns"].tolist()],
             "classes": np.asarray(z["classes"]).astype(str),
@@ -108,8 +115,16 @@ def _load_serving_assets(package_root: str) -> dict[str, Any]:
 
     with np.load(
         root / "universal_router_prototypes.npz",
-        allow_pickle=True,
+        allow_pickle=False,
     ) as z:
+        for domain in ("tuh", "siena", "chb"):
+            for suffix in ("center", "scale", "radius"):
+                key = f"{domain}_{suffix}"
+                if key not in z.files:
+                    raise ValueError(f"Prototype artifact missing key: {key}")
+                if z[key].dtype.kind not in {"b", "i", "u", "f"}:
+                    raise ValueError(f"Non-numeric array in router prototypes: {key}")
+
         prototypes = {
             domain: {
                 "center": np.asarray(z[f"{domain}_center"], dtype=np.float32),
@@ -123,8 +138,14 @@ def _load_serving_assets(package_root: str) -> dict[str, Any]:
 
     with np.load(
         root / "universal_frequency_transforms.npz",
-        allow_pickle=True,
+        allow_pickle=False,
     ) as z:
+        for key in ("tuh_mean", "tuh_std", "siena_mean", "siena_std", "siena_alpha", "chb_mean", "chb_std", "self_alpha"):
+            if key not in z.files:
+                raise ValueError(f"Frequency transforms artifact missing key: {key}")
+            if z[key].dtype.kind not in {"b", "i", "u", "f"}:
+                raise ValueError(f"Non-numeric array in frequency transforms: {key}")
+
         transforms = {
             "tuh_mean": np.asarray(z["tuh_mean"], dtype=np.float32),
             "tuh_std": np.asarray(z["tuh_std"], dtype=np.float32),

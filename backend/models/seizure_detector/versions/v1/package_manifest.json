@@ -94,8 +94,8 @@
     },
     {
       "filename": "universal_router_parameters.npz",
-      "size_bytes": 2681,
-      "sha256": "1c1430a83200a3d9be4a9ca20e44abc253656edaceb4ea1b0e79744f9d48f0f3"
+      "size_bytes": 5176,
+      "sha256": "839eb3250a2c8b99607f651c8fb375b0b69917abfa6a43f80b76dd456fc28446"
     },
     {
       "filename": "universal_router_prototypes.npz",

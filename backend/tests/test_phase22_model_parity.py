@@ -43,7 +43,7 @@ def test_phase22_model_input_fixture_probability_parity() -> None:
     assert loader.config is not None
 
     fixture_path = loader.package.model_fixture_path
-    with np.load(fixture_path, allow_pickle=True) as z:
+    with np.load(fixture_path, allow_pickle=False) as z:
         x = np.asarray(z["spectrogram"], dtype=np.float32)
         expected = np.asarray(z["expected_probability"], dtype=np.float32)
         expected_binary = np.asarray(
