@@ -132,6 +132,54 @@ def _snippet(text: str, limit: int = 260) -> str:
     return clean if len(clean) <= limit else clean[: limit - 1].rstrip() + "…"
 
 
+def _is_probable_gibberish_or_trivial(query: str) -> bool:
+    """Detect if input is very short, noisy, or random characters."""
+    q = query.strip()
+    if len(q) < 3:
+        return True
+    words = [w for w in re.split(r"\s+", q) if w]
+    if len(words) == 1:
+        w = words[0].lower()
+        # Word > 4 chars with zero vowels
+        if len(w) > 4 and not any(v in w for v in "aeiouy"):
+            return True
+        # Alphanumeric mix like '9ggh88'
+        if bool(re.search(r"\d", w)) and bool(re.search(r"[a-zA-Z]", w)) and len(w) > 4:
+            return True
+    return False
+
+
+def _is_clarification_or_non_evidence(answer: str) -> bool:
+    """Detect if the LLM generated a clarification request, confusion statement, or greeting."""
+    if not answer or len(answer.strip()) < 10:
+        return True
+    lower = answer.lower()
+    clarification_signals = [
+        "didn't understand",
+        "did not understand",
+        "could you please clarify",
+        "could you clarify",
+        "please clarify",
+        "can you clarify",
+        "don't understand",
+        "do not understand",
+        "unclear what you mean",
+        "unclear what you are asking",
+        "rephrase your question",
+        "could you provide more context",
+        "not sure what you mean",
+        "not sure what you are asking",
+        "how can i help you today",
+        "how can i assist you today",
+        "how may i help you",
+        "how may i assist you",
+        "i don't have enough information",
+        "i do not have enough information",
+        "i don't have enough relevant information",
+    ]
+    return any(sig in lower for sig in clarification_signals)
+
+
 class EpiCareRAGRuntime:
     """Application adapter around the frozen RAG-04/RAG-05 contracts."""
 
@@ -305,7 +353,7 @@ class EpiCareRAGRuntime:
         elif any(x in q for x in ["diagnos", "eeg", "scan", "type", "classif"]):
             chosen = ["ILAE_SEIZURE_CLASSIFICATION_2025", "NICE_NG217_DIAGNOSIS", "WHO_EPILEPSY_FACTSHEET"]
         else:
-            chosen = ["WHO_EPILEPSY_FACTSHEET", "NICE_NG217_PUBLIC", "ILAE_MEDICAL_THERAPIES"]
+            chosen = []
 
         cards = []
         for sid in chosen:
@@ -372,7 +420,7 @@ class EpiCareRAGRuntime:
         try:
             retriever = self._get_retriever()
             retrieval = await asyncio.to_thread(retriever.search, effective_question)
-            if not retrieval["evidence_available"]:
+            if not retrieval["evidence_available"] and not _is_probable_gibberish_or_trivial(effective_question):
                 enriched_query = f"{effective_question} epilepsy seizure guidelines management"
                 retry_retrieval = await asyncio.to_thread(retriever.search, enriched_query)
                 if retry_retrieval["evidence_available"]:
@@ -436,11 +484,15 @@ class EpiCareRAGRuntime:
             clean_candidate = re.sub(r"^```(?:json|markdown)?\s*", "", candidate, flags=re.I)
             clean_candidate = re.sub(r"\s*```$", "", clean_candidate).strip()
             answer_text = ""
+            abstain_flag = False
 
             try:
                 data = json.loads(clean_candidate, strict=False)
-                if isinstance(data, dict) and data.get("answer"):
-                    answer_text = str(data["answer"]).strip()
+                if isinstance(data, dict):
+                    if data.get("answer"):
+                        answer_text = str(data["answer"]).strip()
+                    if data.get("abstain") is True:
+                        abstain_flag = True
             except Exception:
                 pass
 
@@ -449,8 +501,11 @@ class EpiCareRAGRuntime:
                 if first != -1 and last > first:
                     try:
                         data = json.loads(clean_candidate[first:last+1], strict=False)
-                        if isinstance(data, dict) and data.get("answer"):
-                            answer_text = str(data["answer"]).strip()
+                        if isinstance(data, dict):
+                            if data.get("answer"):
+                                answer_text = str(data["answer"]).strip()
+                            if data.get("abstain") is True:
+                                abstain_flag = True
                     except Exception:
                         pass
 
@@ -466,13 +521,15 @@ class EpiCareRAGRuntime:
             if not answer_text:
                 answer_text = clean_candidate
 
-            if answer_text and len(answer_text.strip()) > 15:
+            if answer_text and len(answer_text.strip()) > 5:
+                is_clarification = abstain_flag or _is_clarification_or_non_evidence(answer_text)
+                final_sources = [] if is_clarification else source_cards
                 return {
                     "answer": answer_text.strip(),
-                    "sources": source_cards,
+                    "sources": final_sources,
                     "route": route,
                     "safety_state": safety_state,
-                    "abstain": False,
+                    "abstain": abstain_flag,
                     "response_mode": "llm_grounded",
                 }
 
@@ -482,9 +539,10 @@ class EpiCareRAGRuntime:
         # Fallback to high-quality clinical guideline synthesis with trusted sources
         from app.services.chat import generate_clinical_knowledge_response
         fallback_ans = generate_clinical_knowledge_response(effective_question)
+        is_clarification_fb = _is_clarification_or_non_evidence(fallback_ans)
         return {
             "answer": fallback_ans,
-            "sources": source_cards or self._default_curated_sources(effective_question),
+            "sources": [] if is_clarification_fb else (source_cards or self._default_curated_sources(effective_question)),
             "route": route,
             "safety_state": safety_state,
             "abstain": False,

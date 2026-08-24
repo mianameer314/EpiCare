@@ -31,3 +31,27 @@ def test_answer_schema_and_inline_citation_contract():
     )
     assert checks["schema_valid"] is True
     assert checks["citation_provenance_ok"] is True
+
+
+def test_clarification_and_gibberish_suppresses_sources():
+    from app.services.rag_runtime.service import (
+        _is_probable_gibberish_or_trivial,
+        _is_clarification_or_non_evidence,
+        EpiCareRAGRuntime,
+    )
+    # Gibberish detection
+    assert _is_probable_gibberish_or_trivial("9ggh88") is True
+    assert _is_probable_gibberish_or_trivial("kuuhh 9") is False  # two words, but handled by clarification detector
+    assert _is_probable_gibberish_or_trivial("ab") is True
+    assert _is_probable_gibberish_or_trivial("what is epilepsy") is False
+
+    # Clarification statements
+    assert _is_clarification_or_non_evidence("I'm sorry, I didn't understand your request. Could you please clarify?") is True
+    assert _is_clarification_or_non_evidence("Please clarify what information you are looking for.") is True
+    assert _is_clarification_or_non_evidence("Epilepsy is a chronic neurological disorder characterised by recurrent seizures.") is False
+
+    # Default curated sources should not return sources for random gibberish
+    runtime = EpiCareRAGRuntime()
+    assert runtime._default_curated_sources("9ggh88") == []
+    assert runtime._default_curated_sources("aslkdjf zxclv") == []
+
