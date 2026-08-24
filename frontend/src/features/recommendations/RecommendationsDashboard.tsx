@@ -37,28 +37,25 @@ export function RecommendationsDashboard() {
   const { data: activeRecs, isLoading: activeLoading, refetch: refetchActive } = useQuery({
     queryKey: ['recommendations', 'active'],
     queryFn: () => recommendationsApi.getActive(),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: 10000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
   });
 
   const { data: historyRecs, isLoading: historyLoading, refetch: refetchHistory } = useQuery({
     queryKey: ['recommendations', 'history', historyPage],
     queryFn: () => recommendationsApi.getHistory((historyPage - 1) * 5, 5),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: 10000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
   });
 
   const { data: stats, refetch: refetchStats } = useQuery({
     queryKey: ['recommendations', 'stats'],
     queryFn: () => recommendationsApi.getAnalytics(),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: 10000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
   });
 
   const handleCardDismiss = () => {

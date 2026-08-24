@@ -40,17 +40,11 @@ async def get_active_recommendations(
     current_user: CurrentUser,
     db: DbDep,
 ):
-    """Get active recommendations. Automatically tracks a SHOWN event if not read."""
-    from app.services.feature_engine import FeatureEngine
-    from app.services.recommender import RuleEngine
-    # Auto-regenerate so the user always sees fresh state (e.g. victory laps) without manual refresh
-    snapshot = await FeatureEngine.compute_snapshot(db, current_user.id, force_recompute=True)
-    await RuleEngine.generate_recommendations(db, snapshot)
-    
+    """Get active recommendations for the current user (fast read-only query)."""
     stmt = select(Recommendation).where(
         Recommendation.user_id == current_user.id,
         Recommendation.is_active == True
-    ).order_by(Recommendation.created_at.desc())
+    ).order_by(Recommendation.created_at.desc()).limit(20)
     
     recs = (await db.execute(stmt)).scalars().all()
     return await attach_user_feedback(db, current_user.id, list(recs))

@@ -62,3 +62,34 @@ def test_regenerate_recommendations(client, auth_headers):
     assert stats["total_read"] >= 1
     assert stats["total_dismissed"] >= 1
     assert stats["total_helpful"] >= 1
+
+
+def test_get_active_recommendations_is_read_only_and_does_not_generate(client, auth_headers):
+    """Finding 4 regression test: GET / must be a pure read without mutating DB or snapshots."""
+    headers = auth_headers("readonly_rec_user@example.com")
+    
+    # 1. First GET on empty state returns empty list without creating records
+    res1 = client.get("/api/v1/recommendations/", headers=headers)
+    assert res1.status_code == 200
+    assert res1.json() == []
+
+    # 2. Check analytics: total_generated must remain 0
+    stats1 = client.get("/api/v1/recommendations/stats/analytics", headers=headers).json()
+    assert stats1["total_generated"] == 0
+
+    # 3. Explicit regenerate creates recommendations
+    regen = client.post("/api/v1/recommendations/regenerate", headers=headers)
+    assert regen.status_code == 200
+    recs = regen.json()
+    count_after_regen = len(recs)
+    assert count_after_regen > 0
+
+    # 4. Repeated GET / calls must NOT insert new rows or increase count
+    for _ in range(5):
+        get_res = client.get("/api/v1/recommendations/", headers=headers)
+        assert get_res.status_code == 200
+        assert len(get_res.json()) == count_after_regen
+
+    # 5. Check analytics: total_generated must match initial generation count (no amplification)
+    stats2 = client.get("/api/v1/recommendations/stats/analytics", headers=headers).json()
+    assert stats2["total_generated"] == count_after_regen
