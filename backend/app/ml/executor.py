@@ -7,6 +7,7 @@ Each task is timed and logged with the originating trace_id (passed
 explicitly because contextvars do not cross process boundaries).
 """
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, TypeVar
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 _pool: ThreadPoolExecutor | None = None
-_pool_workers: int = 2
+_pool_workers: int = min(8, max(4, os.cpu_count() or 4))
 
 
 def get_executor() -> ThreadPoolExecutor:

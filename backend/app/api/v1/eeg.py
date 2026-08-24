@@ -5,16 +5,20 @@ The analyze endpoint runs the full pipeline (validate → preprocess → infer)
 synchronously per request for the FYP; the session status column keeps every
 step observable so a future background-task refactor is drop-in.
 """
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbDep, TargetPatientIdForRead, TargetPatientIdForDiagnosticUpload
 from app.core.exceptions import not_found_error
 from app.rate_limit import UPLOAD_LIMIT
-from app.schemas.eeg_session import EegSessionList, EegSessionOut
+from app.schemas.eeg_session import AnalysisJobOut, EegSessionList, EegSessionOut
 from app.schemas.prediction import PredictionOut
 from app.services import eeg_session as session_service
 from app.services.storage.service import get_storage_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/eeg")
 
@@ -141,14 +145,16 @@ async def delete_eeg_session(
 
 @router.post(
     "/sessions/{session_id}/analyze",
-    tags=['🤒 Patient - Diagnostics', '👨\u200d⚕️ Doctor - Diagnostics'],
-    response_model=PredictionOut,
+    tags=['🤒 Patient - Diagnostics', '👨‍⚕️ Doctor - Diagnostics'],
+    response_model=PredictionOut | AnalysisJobOut,
     summary="Analyze EEG session",
-    description="Trigger the full AI analysis pipeline for the given session (validation, preprocessing, inference) and return the generated seizure prediction report.",
+    description="Trigger the full AI analysis pipeline for the given session. In background mode, acknowledges immediately (HTTP 202/200) and delegates processing to the background worker queue.",
     responses={
+        200: {"description": "Successful Analysis or Job Acknowledgment"},
         400: {"description": "Bad Request - Session already analyzed, or file invalid"},
         401: {"description": "Unauthorized"},
         404: {"description": "Not Found - Session does not exist or belongs to another user"},
+        409: {"description": "Conflict - Session not analyzable"},
         500: {"description": "Internal Server Error - ML pipeline failed"},
     },
 )
@@ -156,9 +162,34 @@ async def analyze_eeg_session(
     session_id: int,
     target_user_id: TargetPatientIdForDiagnosticUpload,
     db: DbDep,
+    background_tasks: BackgroundTasks,
+    background: bool = Query(False, description="Run pipeline in asynchronous background worker"),
 ):
-    """Run the full analysis pipeline and return the prediction."""
+    """Run the analysis pipeline (supports both async background worker and sync return)."""
+    if background:
+        return await session_service.enqueue_session_analysis(db, target_user_id, session_id, background_tasks)
     return await session_service.analyze_session(db, target_user_id, session_id)
+
+
+@router.post(
+    "/sessions/{session_id}/cancel",
+    tags=['🤒 Patient - Diagnostics', '👨‍⚕️ Doctor - Diagnostics'],
+    response_model=EegSessionOut,
+    summary="Cancel in-progress EEG analysis",
+    description="Cancel an active or queued EEG analysis session and reset its status to UPLOADED.",
+    responses={
+        200: {"description": "Analysis cancelled and session reset"},
+        401: {"description": "Unauthorized"},
+        404: {"description": "Not Found - Session does not exist or belongs to another user"},
+    },
+)
+async def cancel_eeg_session_analysis(
+    session_id: int,
+    target_user_id: TargetPatientIdForDiagnosticUpload,
+    db: DbDep,
+):
+    """Cancel analysis and revert session to UPLOADED."""
+    return await session_service.cancel_session_analysis(db, target_user_id, session_id)
 
 
 @router.get(

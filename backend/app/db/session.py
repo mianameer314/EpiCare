@@ -1,4 +1,4 @@
-﻿"""
+"""
 Database engine, async session factory, and declarative Base.
 
 Sessions are created exclusively through the async_sessionmaker and are
@@ -33,6 +33,7 @@ test_engine = create_async_engine(
 )
 
 SessionLocal = async_sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+async_session_maker = SessionLocal
 TestSessionLocal = async_sessionmaker(bind=test_engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 Base = declarative_base()

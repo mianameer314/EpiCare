@@ -14,6 +14,7 @@ class EegSessionStatus(str, Enum):
     """Lifecycle statuses for an EEG analysis session."""
 
     UPLOADED = "UPLOADED"
+    QUEUED = "QUEUED"
     VALIDATING = "VALIDATING"
     INVALID = "INVALID"
     PREPROCESSING = "PREPROCESSING"
@@ -21,6 +22,17 @@ class EegSessionStatus(str, Enum):
     REPORT_GENERATING = "REPORT_GENERATING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+
+
+class AnalysisJobOut(StrictModel):
+    """Response model for an enqueued asynchronous EEG analysis job."""
+
+    session_id: int
+    status: StrictStatus
+    message: str = "EEG neural analysis job started in background."
+    job_id: str | None = None
+    created_at: StrictDatetime | None = None
+
 
 
 class EegValidationResult(StrictModel):

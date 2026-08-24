@@ -7,6 +7,7 @@ import { apiClient } from './client';
 
 export type EegSessionStatus = 
   | 'UPLOADED'
+  | 'QUEUED'
   | 'VALIDATING'
   | 'INVALID'
   | 'PREPROCESSING'
@@ -14,6 +15,14 @@ export type EegSessionStatus =
   | 'REPORT_GENERATING'
   | 'COMPLETED'
   | 'FAILED';
+
+export interface AnalysisJob {
+  session_id: number;
+  status: EegSessionStatus;
+  message: string;
+  job_id?: string;
+  created_at?: string;
+}
 
 export interface EegValidationResult {
   valid: boolean;
@@ -98,8 +107,11 @@ export const eegApi = {
   getSession: (sessionId: number) =>
     apiClient.get<EegSession>(`/eeg/sessions/${sessionId}`),
 
-  analyzeSession: (sessionId: number) =>
-    apiClient.post<Prediction>(`/eeg/sessions/${sessionId}/analyze`),
+  analyzeSession: (sessionId: number, background = true) =>
+    apiClient.post<Prediction | AnalysisJob>(`/eeg/sessions/${sessionId}/analyze?background=${background}`),
+
+  cancelAnalysis: (sessionId: number) =>
+    apiClient.post<EegSession>(`/eeg/sessions/${sessionId}/cancel`),
 
   getSessionPredictions: (sessionId: number) =>
     apiClient.get<PaginatedPredictions>(`/eeg/sessions/${sessionId}/predictions`),

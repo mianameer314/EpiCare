@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from scipy.signal import butter, resample_poly, sosfiltfilt, stft, welch
 
 from app.ml.executor import run_cpu_bound
 from app.services.channel_mapper import (
@@ -191,7 +192,6 @@ def _resample(
     source_rate: float,
     target_rate: int = CONTRACT_SAMPLING_RATE,
 ) -> np.ndarray:
-    from scipy.signal import resample_poly
 
     source_rate = float(source_rate)
     if not np.isfinite(source_rate) or source_rate <= 2 * HIGH_HZ:
@@ -204,19 +204,13 @@ def _resample(
 
     ratio = Fraction(target_rate / source_rate).limit_denominator(10_000)
     arr = np.asarray(data, dtype=np.float32)
-    target_samples = int(np.round(arr.shape[1] * ratio.numerator / ratio.denominator))
-    out = np.empty((arr.shape[0], target_samples), dtype=np.float32)
-    for ch in range(arr.shape[0]):
-        out[ch] = resample_poly(arr[ch], ratio.numerator, ratio.denominator).astype(np.float32)
-    return out
+    return resample_poly(arr, ratio.numerator, ratio.denominator, axis=-1).astype(np.float32)
 
 
 def _bandpass(
     data: np.ndarray,
     sampling_rate: float,
 ) -> np.ndarray:
-    from scipy.signal import butter, sosfiltfilt
-
     nyquist = sampling_rate / 2.0
     if HIGH_HZ >= nyquist:
         raise ValueError(
@@ -229,11 +223,7 @@ def _bandpass(
         btype="band",
         output="sos",
     )
-    # Channel-by-channel filtering avoids huge temporary allocations on cloud containers
-    out = np.empty_like(data, dtype=np.float32)
-    for ch in range(data.shape[0]):
-        out[ch] = sosfiltfilt(sos, data[ch]).astype(np.float32)
-    return out
+    return sosfiltfilt(sos, data, axis=-1).astype(np.float32)
 
 
 def _common_average_reference(data: np.ndarray) -> np.ndarray:
@@ -256,8 +246,6 @@ def _normalize_window(window: np.ndarray) -> np.ndarray:
 
 def _make_model_spectrogram(window_z: np.ndarray) -> np.ndarray:
     """Build the exact frozen [1,70,19] base spectrogram."""
-    from scipy.signal import stft
-
     freq, _time, spectrum = stft(
         window_z,
         fs=CONTRACT_SAMPLING_RATE,
@@ -386,8 +374,6 @@ def _line_features(
     channel_names: list[str],
 ) -> dict[str, float]:
     """Match the frozen router's first-120-second 50/60-Hz evidence."""
-    from scipy.signal import welch
-
     arr = np.asarray(original_data, dtype=np.float32)
     picks = [
         idx

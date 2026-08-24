@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BrainCircuit,
   Play,
@@ -10,13 +10,14 @@ import {
   BarChart2,
   Trash2,
   Cpu,
+  XCircle,
 } from 'lucide-react';
 import { eegApi, type EegSession } from '../../../api/eeg';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useToast } from '../../../providers/ToastProvider';
 
 /* ────────────────────────────────────────────────────
-   EEG Session Card — Single Recording item & Actions
+   EEG Session Card — Single Recording item, Async Job, Live Progress & Cancel
    ──────────────────────────────────────────────────── */
 
 interface EEGSessionCardProps {
@@ -28,34 +29,88 @@ interface EEGSessionCardProps {
 
 const statusConfig: Record<string, { label: string; bg: string; color: string; icon: React.ReactNode }> = {
   UPLOADED: { label: 'Validated & Stored', bg: 'var(--color-primary-50)', color: 'var(--color-primary)', icon: <FileCode2 size={13} /> },
+  QUEUED: { label: 'Ready for Analysis', bg: 'var(--color-primary-50)', color: 'var(--color-primary)', icon: <Clock size={13} /> },
   VALIDATING: { label: 'Validating', bg: 'var(--color-warning-bg)', color: 'var(--color-warning)', icon: <Clock size={13} /> },
   INVALID: { label: 'Invalid File', bg: 'var(--color-error-bg)', color: 'var(--color-error)', icon: <AlertCircle size={13} /> },
   PREPROCESSING: { label: 'Preprocessing', bg: 'var(--color-warning-bg)', color: 'var(--color-warning)', icon: <Loader2 size={13} className="animate-spin" /> },
-  INFERENCE_RUNNING: { label: 'ML Inferring', bg: 'var(--color-secondary-50)', color: 'var(--color-secondary)', icon: <Loader2 size={13} className="animate-spin" /> },
-  REPORT_GENERATING: { label: 'Generating Report', bg: 'var(--color-primary-50)', color: 'var(--color-primary)', icon: <Loader2 size={13} className="animate-spin" /> },
+  INFERENCE_RUNNING: { label: 'AI Inference', bg: 'var(--color-secondary-50)', color: 'var(--color-secondary)', icon: <Loader2 size={13} className="animate-spin" /> },
+  REPORT_GENERATING: { label: 'Compiling Report', bg: 'var(--color-primary-50)', color: 'var(--color-primary)', icon: <Loader2 size={13} className="animate-spin" /> },
   COMPLETED: { label: 'Analyzed', bg: 'var(--color-success-bg)', color: 'var(--color-success)', icon: <CheckCircle2 size={13} /> },
-  FAILED: { label: 'Model Pending', bg: 'var(--color-warning-bg)', color: 'var(--color-warning)', icon: <Clock size={13} /> },
+  FAILED: { label: 'Retryable Failure', bg: 'var(--color-warning-bg)', color: 'var(--color-warning)', icon: <AlertCircle size={13} /> },
 };
 
+const PIPELINE_STAGES = [
+  { key: 'QUEUED', label: 'Queued', progress: 15 },
+  { key: 'VALIDATING', label: 'Signal Validation', progress: 35 },
+  { key: 'PREPROCESSING', label: 'STFT Spectrogram', progress: 65 },
+  { key: 'INFERENCE_RUNNING', label: 'Neural Classifier', progress: 88 },
+  { key: 'REPORT_GENERATING', label: 'Finalizing Report', progress: 96 },
+];
+
 export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onDeleted }: EEGSessionCardProps) {
+  const [currentSession, setCurrentSession] = useState<EegSession>(session);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const toast = useToast();
 
-  const status = statusConfig[session.status] || statusConfig.UPLOADED;
-  const date = new Date(session.created_at);
+  const currentStatus = currentSession.status;
+  const isActivelyWorking = ['VALIDATING', 'PREPROCESSING', 'INFERENCE_RUNNING', 'REPORT_GENERATING'].includes(currentStatus) || isAnalyzing;
+
+  // Sync prop changes only when not actively polling or when prop is terminal
+  useEffect(() => {
+    if (!isActivelyWorking || session.status === 'COMPLETED' || session.status === 'FAILED') {
+      setCurrentSession(session);
+    }
+  }, [session, isActivelyWorking]);
+
+  // Active stage progress calculations
+  const activeStage = PIPELINE_STAGES.find((s) => s.key === currentStatus);
+  const currentProgress = currentStatus === 'COMPLETED' ? 100 : activeStage?.progress || (isAnalyzing ? 20 : 0);
+
+  /* ── Background Job Polling Loop (Finding 3) ── */
+  useEffect(() => {
+    if (!isActivelyWorking) return;
+
+    let isMounted = true;
+    const interval = setInterval(async () => {
+      try {
+        const updated = await eegApi.getSession(session.id);
+        if (!isMounted) return;
+        setCurrentSession(updated);
+
+        if (updated.status === 'COMPLETED') {
+          clearInterval(interval);
+          setIsAnalyzing(false);
+          onAnalysisComplete();
+          toast.success('EEG neural analysis completed.');
+        } else if (updated.status === 'FAILED' || updated.status === 'INVALID') {
+          clearInterval(interval);
+          setIsAnalyzing(false);
+          setErrorMessage(updated.error_message || 'Analysis pipeline failed.');
+          toast.error('Analysis failed: ' + (updated.error_message || 'Unknown error'));
+        }
+      } catch {
+        // Transient network error during poll
+      }
+    }, 1200);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [isActivelyWorking, session.id, onAnalysisComplete, toast]);
 
   const handleRunAnalysis = async (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsAnalyzing(true);
     setErrorMessage('');
     try {
-      await eegApi.analyzeSession(session.id);
-      onAnalysisComplete();
-      onViewResults(session.id);
-      toast.success('EEG neural analysis completed.');
+      // Trigger non-blocking async worker execution
+      await eegApi.analyzeSession(session.id, true);
+      toast.info('EEG analysis started in background worker.');
     } catch (err: any) {
       const msg = err.message || '';
       if (
@@ -70,11 +125,27 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
         setErrorMessage(fallbackMsg);
         toast.info(fallbackMsg);
       } else {
-        setErrorMessage(msg || 'Analysis pipeline could not be executed.');
-        toast.error(msg || 'Analysis pipeline could not be executed.');
+        setErrorMessage(msg || 'Analysis pipeline could not be started.');
+        toast.error(msg || 'Analysis pipeline could not be started.');
       }
-    } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleCancelAnalysis = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsCancelling(true);
+    try {
+      const updated = await eegApi.cancelAnalysis(session.id);
+      setCurrentSession(updated);
+      setIsAnalyzing(false);
+      toast.info('EEG analysis cancelled.');
+    } catch {
+      setIsAnalyzing(false);
+      setCurrentSession((prev) => ({ ...prev, status: 'UPLOADED' }));
+      toast.info('Analysis cancelled.');
+    } finally {
+      setIsCancelling(false);
     }
   };
 
@@ -96,7 +167,9 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
     }
   };
 
-  const val = session.validation_result;
+  const status = statusConfig[currentStatus] || statusConfig.UPLOADED;
+  const date = new Date(currentSession.created_at);
+  const val = currentSession.validation_result;
 
   return (
     <>
@@ -107,8 +180,8 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
               <BrainCircuit size={20} />
             </div>
             <div className="eeg-session-title-block">
-              <h4 className="eeg-session-filename" title={session.original_filename}>
-                {session.original_filename}
+              <h4 className="eeg-session-filename" title={currentSession.original_filename}>
+                {currentSession.original_filename}
               </h4>
               <span className="eeg-session-time">
                 {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
@@ -151,6 +224,65 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
           </div>
         )}
 
+        {/* ── Multi-Stage Live Progress Bar & Cancel Action ── */}
+        {isActivelyWorking && (
+          <div className="eeg-analysis-progress-box">
+            <div className="eeg-progress-header">
+              <span className="eeg-progress-status-text">
+                <Loader2 size={13} className="animate-spin" style={{ color: 'var(--color-primary)' }} />
+                <span>{activeStage?.label || 'Processing Brainwave Data...'}</span>
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>{currentProgress}%</span>
+                <button
+                  type="button"
+                  onClick={handleCancelAnalysis}
+                  disabled={isCancelling}
+                  title="Cancel Analysis"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: '2px 6px',
+                    color: 'var(--color-error)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    fontSize: '11px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontWeight: 600,
+                  }}
+                >
+                  <XCircle size={13} />
+                  <span>Cancel</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="eeg-progress-track">
+              <div
+                className="eeg-progress-fill"
+                style={{ width: `${currentProgress}%` }}
+              />
+            </div>
+
+            <div className="eeg-progress-stages">
+              <span className={`eeg-stage-pill ${['QUEUED', 'VALIDATING', 'PREPROCESSING', 'INFERENCE_RUNNING', 'REPORT_GENERATING'].includes(currentStatus) ? 'active' : ''}`}>
+                <span className="eeg-stage-dot" />
+                <span>Validation</span>
+              </span>
+              <span className={`eeg-stage-pill ${['PREPROCESSING', 'INFERENCE_RUNNING', 'REPORT_GENERATING'].includes(currentStatus) ? 'active' : ''}`}>
+                <span className="eeg-stage-dot" />
+                <span>Spectrogram</span>
+              </span>
+              <span className={`eeg-stage-pill ${['INFERENCE_RUNNING', 'REPORT_GENERATING'].includes(currentStatus) ? 'active' : ''}`}>
+                <span className="eeg-stage-dot" />
+                <span>ONNX Neural Model</span>
+              </span>
+            </div>
+          </div>
+        )}
+
         {errorMessage && (
           <div
             style={{
@@ -180,6 +312,7 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
               e.stopPropagation();
               setConfirmDeleteOpen(true);
             }}
+            disabled={isActivelyWorking}
             title="Delete this recording"
             style={{
               color: 'var(--color-error)',
@@ -196,7 +329,7 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
           </button>
 
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            {session.status === 'COMPLETED' ? (
+            {currentStatus === 'COMPLETED' ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -206,25 +339,47 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
                 <BarChart2 size={14} />
                 <span>View Analysis</span>
               </button>
+            ) : isActivelyWorking ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleCancelAnalysis}
+                  disabled={isCancelling}
+                  title="Cancel Analysis"
+                  style={{
+                    color: 'var(--color-error)',
+                    borderColor: 'rgba(220, 38, 38, 0.3)',
+                    padding: '5px 10px',
+                    fontSize: '11px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <XCircle size={13} />
+                  <span>Cancel</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}
+                >
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>Analyzing...</span>
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={handleRunAnalysis}
-                disabled={isAnalyzing || session.status === 'INVALID'}
+                disabled={currentStatus === 'INVALID'}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}
               >
-                {isAnalyzing ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" />
-                    <span>Analyzing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Play size={14} />
-                    <span>Run AI Analysis</span>
-                  </>
-                )}
+                <Play size={14} />
+                <span>Run AI Analysis</span>
               </button>
             )}
           </div>
@@ -235,7 +390,7 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
       <ConfirmDialog
         isOpen={confirmDeleteOpen}
         title="Delete EEG Recording"
-        message={`Are you sure you want to delete "${session.original_filename}"? This will permanently remove the recording and any associated analysis reports.`}
+        message={`Are you sure you want to delete "${currentSession.original_filename}"? This will permanently remove the recording and any associated analysis reports.`}
         confirmText="Delete Recording"
         confirmVariant="danger"
         isLoading={isDeleting}

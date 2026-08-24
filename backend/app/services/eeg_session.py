@@ -7,12 +7,14 @@ Status transitions (EegSessionStatus):
     UPLOADED -> VALIDATING -> PREPROCESSING -> INFERENCE_RUNNING -> COMPLETED
     any      -> INVALID / FAILED (terminal, retryable)
 """
+import asyncio
 import logging
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import numpy as np
-from fastapi import UploadFile
+from fastapi import BackgroundTasks, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +26,7 @@ from app.models.eeg_session import EegSession
 from app.models.model_version import ModelVersion
 from app.models.prediction import Prediction
 from app.models.user import User
-from app.schemas.eeg_session import EegSessionStatus
+from app.schemas.eeg_session import AnalysisJobOut, EegSessionStatus
 from app.services import eeg_reader, eeg_validation
 from app.services.vlm_report import generate_vlm_report
 from app.services.eeg_preprocessing import preprocess_eeg
@@ -35,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 VALID_ANALYZE_STATUSES = {
     EegSessionStatus.UPLOADED,
+    EegSessionStatus.QUEUED,
     EegSessionStatus.INVALID,
     EegSessionStatus.FAILED,
     EegSessionStatus.COMPLETED,
@@ -250,9 +253,101 @@ async def create_upload_session(
     return session
 
 
-# ------------------------------------------------------------------
-# Analyze (validate -> preprocess -> infer)
-# ------------------------------------------------------------------
+# In-memory tracking of active analysis tasks for cancellation
+_active_analysis_tasks: dict[int, asyncio.Task] = {}
+
+
+async def enqueue_session_analysis(
+    db: AsyncSession,
+    user: User | int,
+    session_id: int,
+    background_tasks: BackgroundTasks | None = None,
+) -> AnalysisJobOut:
+    """
+    Asynchronously enqueue EEG neural analysis pipeline execution (Finding 3).
+    Acknowledges the job in ~50ms and delegates heavy EDF signal reading, STFT spectrogram
+    generation, ONNX inference, and VLM generation to the background worker.
+    """
+    user_id = _coerce_user_id(user)
+    session = await get_session(db, session_id, user_id)
+    if session is None:
+        raise not_found_error("EEG session")
+
+    session.status = EegSessionStatus.QUEUED.value
+    session.error_message = None
+    await db.commit()
+    await db.refresh(session)
+
+    job_id = f"eeg_job_{session.id}_{uuid.uuid4().hex[:6]}"
+    
+    # Cancel previous task if one existed
+    old_task = _active_analysis_tasks.pop(session.id, None)
+    if old_task and not old_task.done():
+        old_task.cancel()
+
+    # Launch async task immediately on active event loop
+    task = asyncio.create_task(run_background_session_analysis(session.id, user_id))
+    _active_analysis_tasks[session.id] = task
+
+    logger.info(
+        "eeg_analysis_job_enqueued",
+        extra={"session_id": session.id, "user_id": user_id, "job_id": job_id},
+    )
+    return AnalysisJobOut(
+        session_id=session.id,
+        status=EegSessionStatus.QUEUED,
+        message="EEG neural analysis enqueued in background worker.",
+        job_id=job_id,
+        created_at=session.created_at,
+    )
+
+
+async def cancel_session_analysis(
+    db: AsyncSession,
+    user: User | int,
+    session_id: int,
+) -> EegSession:
+    """Cooperatively cancel an active or queued EEG analysis session."""
+    user_id = _coerce_user_id(user)
+    session = await get_session(db, session_id, user_id)
+    if session is None:
+        raise not_found_error("EEG session")
+
+    # Cancel in-memory background task
+    task = _active_analysis_tasks.pop(session_id, None)
+    if task and not task.done():
+        task.cancel()
+        logger.info("eeg_analysis_task_cancelled", extra={"session_id": session_id})
+
+    # Reset session status back to UPLOADED
+    session.status = EegSessionStatus.UPLOADED.value
+    session.error_message = None
+    await db.commit()
+    await db.refresh(session)
+    return session
+
+
+async def run_background_session_analysis(session_id: int, user_id: int) -> None:
+    """Worker task executed asynchronously in the background queue."""
+    from app.db.session import SessionLocal
+    async with SessionLocal() as worker_db:
+        try:
+            logger.info("background_eeg_analysis_started", extra={"session_id": session_id, "user_id": user_id})
+            await analyze_session(worker_db, user_id, session_id)
+            logger.info("background_eeg_analysis_completed", extra={"session_id": session_id, "user_id": user_id})
+        except asyncio.CancelledError:
+            logger.info("background_eeg_analysis_cancelled_cleanly", extra={"session_id": session_id})
+        except Exception as exc:
+            logger.error("background_eeg_analysis_failed", extra={"session_id": session_id, "user_id": user_id, "error": str(exc)})
+            try:
+                session = await get_session(worker_db, session_id, user_id)
+                if session and session.status != EegSessionStatus.COMPLETED.value:
+                    await _set_failed(worker_db, session, str(exc))
+            except Exception:
+                pass
+        finally:
+            _active_analysis_tasks.pop(session_id, None)
+
 
 async def analyze_session(
     db: AsyncSession,
