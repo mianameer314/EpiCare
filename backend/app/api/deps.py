@@ -314,13 +314,15 @@ async def get_target_patient_for_write(
 async def get_target_patient_for_prescription(
     db: DbDep, 
     current_user: CurrentUser, 
-    patient_user_id: int | None = Query(None, description="Target patient User ID (required for prescriptions)")
+    patient_user_id: int | None = Query(None, description="Target patient User ID (optional for patients/caretakers, required for doctors)")
 ) -> int:
     if current_user.role == UserRole.PATIENT:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Patients cannot prescribe medications. Only verified doctors can create prescriptions.",
-        )
+        if patient_user_id and patient_user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Patients can only manage medications for their own account.",
+            )
+        return current_user.id
 
     if current_user.role == UserRole.CARETAKER:
         if patient_user_id:
