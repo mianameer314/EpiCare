@@ -10,8 +10,8 @@ from app.services.eeg_preprocessing import (
 
 
 def _version_dir() -> Path:
-    from app.ml.model_registry import resolve_model_root
-    return resolve_model_root() / "versions" / "v1"
+    from app.ml.model_registry import _resolve_registry_root
+    return _resolve_registry_root(None) / "versions" / "v1"
 
 
 def test_router_assets_are_complete_and_frozen() -> None:

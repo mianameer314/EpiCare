@@ -14,8 +14,8 @@ EXPECTED_ONNX_SHA = (
 
 
 def _registry_root() -> Path:
-    from app.ml.model_registry import resolve_model_root
-    return resolve_model_root()
+    from app.ml.model_registry import _resolve_registry_root
+    return _resolve_registry_root(None)
 
 
 def test_registry_and_loader_accept_phase21_5_package() -> None:
