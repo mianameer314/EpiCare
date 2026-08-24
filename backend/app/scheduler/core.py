@@ -13,11 +13,63 @@ from datetime import datetime, timedelta, timezone
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+# PostgreSQL 64-bit Advisory Lock Identifiers
+LOCK_MEDICATION_REMINDERS: int = 839001
+LOCK_MISSED_MED_DETECTION: int = 839002
+LOCK_DAILY_RECOMMENDATIONS: int = 839003
+
+# In-memory deduplication fallback for dispatched reminders
+_dispatched_reminders_cache: set[str] = set()
+
+
+async def run_with_advisory_lock(
+    db: AsyncSession,
+    lock_id: int,
+    job_name: str,
+    job_func,
+) -> bool:
+    """Acquire a PostgreSQL session advisory lock to ensure single-replica execution."""
+    try:
+        res = await db.execute(
+            text("SELECT pg_try_advisory_lock(:lock_id)"),
+            {"lock_id": lock_id},
+        )
+        acquired = res.scalar()
+    except Exception as exc:
+        logger.warning(
+            "Could not check advisory lock (%s), running job directly: %s",
+            job_name,
+            exc,
+        )
+        acquired = True
+
+    if not acquired:
+        logger.info(
+            "Scheduled job '%s' skipped — lock %d held by another replica.",
+            job_name,
+            lock_id,
+        )
+        return False
+
+    try:
+        await job_func(db)
+        return True
+    finally:
+        try:
+            await db.execute(
+                text("SELECT pg_advisory_unlock(:lock_id)"),
+                {"lock_id": lock_id},
+            )
+            await db.commit()
+        except Exception:
+            pass
 
 
 @dataclass
@@ -141,51 +193,82 @@ def get_scheduler() -> AppScheduler:
 
 
 # ------------------------------------------------------------------
-# Job bodies (pure async, mock-friendly for tests)
+# Job bodies (protected with distributed locks & deduplication)
 # ------------------------------------------------------------------
 
-async def medication_reminder_job() -> None:
-    """Send pending medication reminders."""
-    from app.db.session import SessionLocal
+async def _execute_medication_reminders(db: AsyncSession) -> None:
     from app.models.medication import MedicationSchedule, Medication
     from app.models.user import User
     from app.services.notification import dispatch_notification
+    from app.worker.queue import get_redis_client
 
     now = datetime.now(timezone.utc)
     current_time = now.time().replace(second=0, microsecond=0)
     current_day = now.strftime("%A").upper()
+    date_str = now.date().isoformat()
+    time_str = current_time.strftime("%H:%M")
+
+    # Find all active schedules
+    result = await db.execute(
+        select(MedicationSchedule, Medication, User)
+        .join(Medication, MedicationSchedule.medication_id == Medication.id)
+        .join(User, Medication.user_id == User.id)
+        .where(MedicationSchedule.reminder_enabled == True)
+        .where(Medication.is_active == True)
+    )
+    rows = result.all()
+
+    redis_client = await get_redis_client()
+
+    for schedule, med, user in rows:
+        # Match time
+        sched_time = schedule.scheduled_time.replace(second=0, microsecond=0)
+        if sched_time != current_time:
+            continue
+
+        # Match day
+        if schedule.days_of_week and current_day not in schedule.days_of_week:
+            continue
+
+        # Deduplication check: (schedule_id, date, time)
+        dedup_key = f"epicare:reminder:sent:{schedule.id}:{date_str}:{time_str}"
+        if redis_client:
+            try:
+                # SETNX with 24-hour expiration (86400s)
+                is_new = await redis_client.set(dedup_key, "1", nx=True, ex=86400)
+                if not is_new:
+                    logger.info("Reminder already sent via Redis dedup key: %s", dedup_key)
+                    continue
+            except Exception:
+                if dedup_key in _dispatched_reminders_cache:
+                    continue
+                _dispatched_reminders_cache.add(dedup_key)
+        else:
+            if dedup_key in _dispatched_reminders_cache:
+                continue
+            _dispatched_reminders_cache.add(dedup_key)
+
+        # Dispatch
+        message = f"Reminder: It's time to take your medication '{med.name}' (Dose: {med.dosage})."
+        await dispatch_notification(user, "Medication Reminder", message)
+
+    logger.info("medication_reminder_job executed", extra={"at": now.isoformat()})
+
+
+async def medication_reminder_job() -> None:
+    """Send pending medication reminders with distributed advisory locking & deduplication."""
+    from app.db.session import SessionLocal
 
     async with SessionLocal() as db:
-        # Find all active schedules due right now
-        result = await db.execute(
-            select(MedicationSchedule, Medication, User)
-            .join(Medication, MedicationSchedule.medication_id == Medication.id)
-            .join(User, Medication.user_id == User.id)
-            .where(MedicationSchedule.reminder_enabled == True)
-            .where(Medication.is_active == True)
+        await run_with_advisory_lock(
+            db,
+            LOCK_MEDICATION_REMINDERS,
+            "medication_reminder_job",
+            _execute_medication_reminders,
         )
-        rows = result.all()
-
-        for schedule, med, user in rows:
-            # Match time
-            sched_time = schedule.scheduled_time.replace(second=0, microsecond=0)
-            if sched_time != current_time:
-                continue
-
-            # Match day
-            if schedule.days_of_week and current_day not in schedule.days_of_week:
-                continue
-
-            # Dispatch
-            message = f"Reminder: It's time to take your medication '{med.name}' (Dose: {med.dosage})."
-            await dispatch_notification(user, "Medication Reminder", message)
-
-        logger.info("medication_reminder_job executed", extra={"at": now.isoformat()})
 
 
-async def missed_med_detection_job() -> None:
-    """Detect missed doses and log MISSED entries for adherence rollups."""
-    from app.db.session import SessionLocal
+async def _execute_missed_med_detection(db: AsyncSession) -> None:
     from app.models.medication import MedicationSchedule, MedicationLog, Medication
     from sqlalchemy import and_, exists, func, not_
     
@@ -193,68 +276,88 @@ async def missed_med_detection_job() -> None:
     yesterday_date = yesterday.date()
     yesterday_day = yesterday.strftime("%A").upper()
 
-    async with SessionLocal() as db:
-        # Find schedules active yesterday without a log
-        result = await db.execute(
-            select(MedicationSchedule)
-            .join(Medication, MedicationSchedule.medication_id == Medication.id)
-            .where(Medication.is_active == True)
-            .where(
-                not_(
-                    exists().where(
-                        and_(
-                            MedicationLog.schedule_id == MedicationSchedule.id,
-                            func.date(MedicationLog.taken_at) == yesterday_date
-                        )
+    # Find schedules active yesterday without a log
+    result = await db.execute(
+        select(MedicationSchedule)
+        .join(Medication, MedicationSchedule.medication_id == Medication.id)
+        .where(Medication.is_active == True)
+        .where(
+            not_(
+                exists().where(
+                    and_(
+                        MedicationLog.schedule_id == MedicationSchedule.id,
+                        func.date(MedicationLog.taken_at) == yesterday_date
                     )
                 )
             )
         )
-        missing_schedules = result.scalars().all()
+    )
+    missing_schedules = result.scalars().all()
+    
+    missed_count = 0
+    for schedule in missing_schedules:
+        if schedule.days_of_week and yesterday_day not in schedule.days_of_week:
+            continue
         
-        missed_count = 0
-        for schedule in missing_schedules:
-            if schedule.days_of_week and yesterday_day not in schedule.days_of_week:
-                continue
-            
-            missed_log = MedicationLog(
-                schedule_id=schedule.id,
-                medication_id=schedule.medication_id,
-                user_id=schedule.medication.user_id,
-                taken_at=datetime.combine(yesterday_date, schedule.scheduled_time).replace(tzinfo=timezone.utc),
-                status="MISSED",
-            )
-            db.add(missed_log)
-            missed_count += 1
-            
-        await db.commit()
-        logger.info("missed_med_detection_job executed", extra={"missed_logs_inserted": missed_count})
+        missed_log = MedicationLog(
+            schedule_id=schedule.id,
+            medication_id=schedule.medication_id,
+            user_id=schedule.medication.user_id,
+            taken_at=datetime.combine(yesterday_date, schedule.scheduled_time).replace(tzinfo=timezone.utc),
+            status="MISSED",
+        )
+        db.add(missed_log)
+        missed_count += 1
+        
+    await db.commit()
+    logger.info("missed_med_detection_job executed", extra={"missed_logs_inserted": missed_count})
 
 
-async def daily_recommendation_generation_job() -> None:
-    """Generate deterministic recommendations for all active patients daily."""
+async def missed_med_detection_job() -> None:
+    """Detect missed doses with distributed advisory locking."""
     from app.db.session import SessionLocal
+
+    async with SessionLocal() as db:
+        await run_with_advisory_lock(
+            db,
+            LOCK_MISSED_MED_DETECTION,
+            "missed_med_detection_job",
+            _execute_missed_med_detection,
+        )
+
+
+async def _execute_daily_recommendations(db: AsyncSession) -> None:
     from app.models.user import User
     from app.services.feature_engine import FeatureEngine
     from app.services.recommender import RuleEngine
 
-    now = datetime.now(timezone.utc)
+    # Fetch all active patients
+    result = await db.execute(
+        select(User).where(User.is_active == True, User.role == "PATIENT")
+    )
+    patients = result.scalars().all()
     
+    recs_generated = 0
+    for patient in patients:
+        try:
+            snapshot = await FeatureEngine.compute_snapshot(db, patient.id)
+            recs = await RuleEngine.generate_recommendations(db, snapshot)
+            recs_generated += len(recs)
+        except Exception as e:
+            logger.error(f"Failed to generate recommendations for user {patient.id}: {e}")
+            
+    logger.info("daily_recommendation_generation_job executed", extra={"recs_generated": recs_generated})
+
+
+async def daily_recommendation_generation_job() -> None:
+    """Generate deterministic recommendations daily with distributed advisory locking."""
+    from app.db.session import SessionLocal
+
     async with SessionLocal() as db:
-        # Fetch all active patients
-        result = await db.execute(
-            select(User).where(User.is_active == True, User.role == "PATIENT")
+        await run_with_advisory_lock(
+            db,
+            LOCK_DAILY_RECOMMENDATIONS,
+            "daily_recommendation_generation_job",
+            _execute_daily_recommendations,
         )
-        patients = result.scalars().all()
-        
-        recs_generated = 0
-        for patient in patients:
-            try:
-                snapshot = await FeatureEngine.compute_snapshot(db, patient.id)
-                recs = await RuleEngine.generate_recommendations(db, snapshot)
-                recs_generated += len(recs)
-            except Exception as e:
-                logger.error(f"Failed to generate recommendations for user {patient.id}: {e}")
-                
-        logger.info("daily_recommendation_generation_job executed", extra={"recs_generated": recs_generated})
 
