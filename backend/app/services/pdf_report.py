@@ -63,7 +63,7 @@ def _strip_html(text: str) -> str:
 class ClinicalDossierPDF(FPDF):
     def __init__(self):
         super().__init__(orientation="P", unit="mm", format="A4")
-        # Disable auto page break to give deterministic multi-page layout control
+        self.set_margins(14, 18, 14)
         self.set_auto_page_break(auto=False)
         self.alias_nb_pages()
 
@@ -90,7 +90,7 @@ class ClinicalDossierPDF(FPDF):
         self.set_xy(134, 5)
         self.set_font("Helvetica", "B", 7)
         self.set_text_color(*_AMBER)
-        self.cell(70, 5, "CONFIDENTIAL MEDICAL RECORD", align="R",
+        self.cell(62, 5, "CONFIDENTIAL MEDICAL RECORD", align="R",
                   new_x="LMARGIN", new_y="NEXT")
 
         # Bottom accent border
@@ -99,7 +99,7 @@ class ClinicalDossierPDF(FPDF):
         self.line(0, 17, 210, 17)
 
         self.set_text_color(*_TEXT_MAIN)
-        self.set_y(23)
+        self.set_xy(14, 22)
 
     def footer(self):
         self.set_y(-12)
@@ -128,13 +128,14 @@ class ClinicalDossierPDF(FPDF):
         self.set_fill_color(*_PRIMARY)
         self.rect(14, y, 2.5, 8, "F")
 
-        self.set_xy(19, y + 1)
+        self.set_xy(18.5, y + 1)
         self.set_font("Helvetica", "B", 9)
         self.set_text_color(*_PRIMARY_DARK)
-        self.cell(0, 6, f"{number}. {title}", new_x="LMARGIN", new_y="NEXT")
+        self.cell(177.5, 6, f"{number}. {title}", new_x="LMARGIN", new_y="NEXT")
 
         self.set_text_color(*_TEXT_MAIN)
         self.set_line_width(0.2)
+        self.set_x(14)
         self.ln(1.5)
 
     def draw_stat_card(self, x: float, y: float, w: float, h: float,
