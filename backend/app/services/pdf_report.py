@@ -267,13 +267,17 @@ def generate_clinical_dossier_pdf(
         is_ictal = pred_class.lower() == "seizure"
         status_text = "EPILEPTIFORM / SEIZURE PATTERN DETECTED" if is_ictal else "NON-ICTAL / NORMAL EEG BACKGROUND"
         
-        pdf.set_fill_color(254, 242, 242 if is_ictal else 240, 253, 244)
-        pdf.set_draw_color(239, 68, 68 if is_ictal else 34, 197, 94)
+        fill_rgb = (254, 242, 242) if is_ictal else (240, 253, 244)
+        draw_rgb = (239, 68, 68) if is_ictal else (34, 197, 94)
+        text_rgb = (185, 28, 28) if is_ictal else (21, 128, 61)
+        
+        pdf.set_fill_color(*fill_rgb)
+        pdf.set_draw_color(*draw_rgb)
         pdf.rect(14, pdf.get_y(), 182, 14, "DF")
         
         pdf.set_xy(17, pdf.get_y() + 2)
         pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_text_color(185, 28, 28 if is_ictal else 21, 128, 61)
+        pdf.set_text_color(*text_rgb)
         pdf.cell(100, 4, f"NEURAL AI CLASSIFICATION: {status_text}", new_x="RIGHT", new_y="TOP")
         
         pdf.set_font("Helvetica", "", 7.5)
