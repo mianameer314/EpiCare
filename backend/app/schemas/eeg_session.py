@@ -24,6 +24,18 @@ class EegSessionStatus(str, Enum):
     FAILED = "FAILED"
 
 
+def parse_status(value: Any) -> EegSessionStatus:
+    """Accept EegSessionStatus or its string value (DB stores plain strings)."""
+    if isinstance(value, EegSessionStatus):
+        return value
+    if isinstance(value, str):
+        return EegSessionStatus(value)
+    raise ValueError("must be a valid EEG session status")
+
+
+StrictStatus = Annotated[EegSessionStatus, BeforeValidator(parse_status)]
+
+
 class AnalysisJobOut(StrictModel):
     """Response model for an enqueued asynchronous EEG analysis job."""
 
@@ -44,18 +56,6 @@ class EegValidationResult(StrictModel):
     channels_found: int | None = None
     channels_used: int | None = None
     warnings: list[str] = Field(default_factory=list)
-
-
-def parse_status(value: Any) -> EegSessionStatus:
-    """Accept EegSessionStatus or its string value (DB stores plain strings)."""
-    if isinstance(value, EegSessionStatus):
-        return value
-    if isinstance(value, str):
-        return EegSessionStatus(value)
-    raise ValueError("must be a valid EEG session status")
-
-
-StrictStatus = Annotated[EegSessionStatus, BeforeValidator(parse_status)]
 
 
 class EegSessionOut(StrictModel):

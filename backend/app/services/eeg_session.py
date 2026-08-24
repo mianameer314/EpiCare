@@ -253,10 +253,6 @@ async def create_upload_session(
     return session
 
 
-# In-memory tracking of active analysis tasks for cancellation
-_active_analysis_tasks: dict[int, asyncio.Task] = {}
-
-
 async def enqueue_session_analysis(
     db: AsyncSession,
     user: User | int,
@@ -265,8 +261,8 @@ async def enqueue_session_analysis(
 ) -> AnalysisJobOut:
     """
     Asynchronously enqueue EEG neural analysis pipeline execution (Finding 3).
-    Acknowledges the job in ~50ms and delegates heavy EDF signal reading, STFT spectrogram
-    generation, ONNX inference, and VLM generation to the background worker.
+    Routes to Redis distributed queue or in-process async worker fallback.
+    Acknowledges the job in ~1-50ms and delegates heavy processing to the background worker.
     """
     user_id = _coerce_user_id(user)
     session = await get_session(db, session_id, user_id)
@@ -278,26 +274,18 @@ async def enqueue_session_analysis(
     await db.commit()
     await db.refresh(session)
 
-    job_id = f"eeg_job_{session.id}_{uuid.uuid4().hex[:6]}"
-    
-    # Cancel previous task if one existed
-    old_task = _active_analysis_tasks.pop(session.id, None)
-    if old_task and not old_task.done():
-        old_task.cancel()
-
-    # Launch async task immediately on active event loop
-    task = asyncio.create_task(run_background_session_analysis(session.id, user_id))
-    _active_analysis_tasks[session.id] = task
+    from app.worker.queue import enqueue_analysis_job
+    job_info = await enqueue_analysis_job(session.id, user_id)
 
     logger.info(
         "eeg_analysis_job_enqueued",
-        extra={"session_id": session.id, "user_id": user_id, "job_id": job_id},
+        extra={"session_id": session.id, "user_id": user_id, "job_id": job_info["job_id"], "engine": job_info["engine"]},
     )
     return AnalysisJobOut(
         session_id=session.id,
         status=EegSessionStatus.QUEUED,
-        message="EEG neural analysis enqueued in background worker.",
-        job_id=job_id,
+        message=f"EEG neural analysis enqueued in {job_info['engine']} worker.",
+        job_id=job_info["job_id"],
         created_at=session.created_at,
     )
 
@@ -313,11 +301,8 @@ async def cancel_session_analysis(
     if session is None:
         raise not_found_error("EEG session")
 
-    # Cancel in-memory background task
-    task = _active_analysis_tasks.pop(session_id, None)
-    if task and not task.done():
-        task.cancel()
-        logger.info("eeg_analysis_task_cancelled", extra={"session_id": session_id})
+    from app.worker.queue import cancel_analysis_job
+    await cancel_analysis_job(session_id)
 
     # Reset session status back to UPLOADED
     session.status = EegSessionStatus.UPLOADED.value
@@ -346,7 +331,8 @@ async def run_background_session_analysis(session_id: int, user_id: int) -> None
             except Exception:
                 pass
         finally:
-            _active_analysis_tasks.pop(session_id, None)
+            from app.worker.queue import unregister_local_task
+            unregister_local_task(session_id)
 
 
 async def analyze_session(
