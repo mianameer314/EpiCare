@@ -354,9 +354,15 @@ def generate_clinical_dossier_pdf(
         eeg_fname  = getattr(latest_eeg_session, "original_filename", "Uploaded EEG") if latest_eeg_session else "Latest Recording"
         _eeg_dt    = getattr(latest_eeg_session, "created_at", None) if latest_eeg_session else None
         eeg_date   = _eeg_dt.strftime("%Y-%m-%d  %H:%M UTC") if _eeg_dt else "N/A"
-        pred_class = getattr(latest_prediction, "predicted_class", "normal") if latest_prediction else "normal"
-        conf       = getattr(latest_prediction, "confidence_score", 0.0) if latest_prediction else 0.0
+        conf_raw = (
+            getattr(latest_prediction, "confidence", None)
+            or getattr(latest_prediction, "confidence_score", None)
+            or getattr(latest_prediction, "max_probability", None)
+            or 0.0
+        )
+        conf_pct = conf_raw * 100.0 if conf_raw <= 1.0 and conf_raw > 0.0 else conf_raw
 
+        pred_class = getattr(latest_prediction, "predicted_class", "normal") if latest_prediction else "normal"
         is_ictal   = str(pred_class).lower() == "seizure"
         fill_rgb   = _RED_FILL   if is_ictal else _GREEN_FILL
         border_rgb = _RED_BORDER if is_ictal else _GREEN_BORDER
@@ -379,7 +385,7 @@ def generate_clinical_dossier_pdf(
         pdf.set_font("Helvetica", "", 7.5)
         pdf.set_text_color(*_TEXT_MUTED)
         pdf.cell(0, 4,
-                 f"Confidence: {conf * 100:.1f}%   |   "
+                 f"Confidence: {conf_pct:.1f}%   |   "
                  f"Session File: {str(eeg_fname)[:38]}   |   Analysis Date: {eeg_date}",
                  new_x="LMARGIN", new_y="NEXT")
 
