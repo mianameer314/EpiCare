@@ -532,8 +532,21 @@ export function ChatPage() {
 
       if (!activeSessionId && res.session_id) {
         setActiveSessionId(res.session_id);
+        fetchSessions();
+      } else {
+        // Optimistically update active session preview and bump it to top without network refetch
+        setSessions((prev) => {
+          const target = prev.find((s) => s.id === res.session_id);
+          if (!target) return prev;
+          const updated = {
+            ...target,
+            last_message: res.content,
+            message_count: (target.message_count || 0) + 2,
+            updated_at: res.created_at || new Date().toISOString(),
+          };
+          return [updated, ...prev.filter((s) => s.id !== res.session_id)];
+        });
       }
-      fetchSessions();
     } catch {
       setIsTyping(false);
       let fallbackText =

@@ -31,6 +31,7 @@ router = APIRouter(prefix="/chat")
 async def list_chat_sessions(
     current_user: CurrentUser,
     db: DbDep,
+    limit: int = Query(50, ge=1, le=200),
 ):
     # High-performance single-query execution with correlated subqueries
     count_sub = (
@@ -61,6 +62,7 @@ async def list_chat_sessions(
         )
         .where(ChatSession.user_id == current_user.id)
         .order_by(ChatSession.updated_at.desc())
+        .limit(limit)
     )
 
     result = await db.execute(stmt)
@@ -117,12 +119,14 @@ async def create_chat_session(
     tags=['🤖 AI Chatbot'],
     response_model=List[ChatMessageOut],
     summary="Get Session Messages",
-    description="Retrieves all chat messages for a specific session.",
+    description="Retrieves the most recent chat messages for a specific session with cursor pagination.",
 )
 async def get_session_messages(
     session_id: int,
     current_user: CurrentUser,
     db: DbDep,
+    limit: int = Query(50, ge=1, le=100),
+    before_id: int | None = Query(None, description="Cursor for loading older messages"),
 ):
     # Verify session ownership
     session_res = await db.execute(
@@ -136,12 +140,17 @@ async def get_session_messages(
             detail="Chat session not found.",
         )
 
-    result = await db.execute(
+    stmt = (
         select(ChatMessage)
         .where(ChatMessage.session_id == session_id)
-        .order_by(ChatMessage.created_at.asc())
     )
-    return result.scalars().all()
+    if before_id is not None and before_id > 0:
+        stmt = stmt.where(ChatMessage.id < before_id)
+    
+    stmt = stmt.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
+    result = await db.execute(stmt)
+    messages = result.scalars().all()
+    return list(reversed(messages))
 
 
 @router.delete(
@@ -181,21 +190,22 @@ async def delete_chat_session(
     tags=['🤖 AI Chatbot'],
     response_model=List[ChatMessageOut],
     summary="Get Chat History",
-    description="Retrieves the authenticated user's recent chat messages and AI answers across all sessions.",
+    description="Retrieves the authenticated user's recent chat messages and AI answers across all sessions in chronological order.",
 )
 async def get_chat_history(
     current_user: CurrentUser,
     db: DbDep,
     limit: int = Query(30, ge=1, le=100),
 ):
-    result = await db.execute(
+    stmt = (
         select(ChatMessage)
         .where(ChatMessage.user_id == current_user.id)
-        .order_by(ChatMessage.created_at.asc())
+        .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(limit)
     )
+    result = await db.execute(stmt)
     messages = result.scalars().all()
-    return messages
+    return list(reversed(messages))
 
 
 def make_session_title(content: str, max_chars: int = 45) -> str:

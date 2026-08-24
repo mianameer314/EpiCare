@@ -31,10 +31,10 @@ class FeatureEngine:
     @staticmethod
     async def compute_snapshot(db: AsyncSession, user_id: int, force_recompute: bool = False) -> PatientFeatureSnapshot:
         now = datetime.now(timezone.utc)
+        cache_cutoff = now - timedelta(hours=1)
         
         # 1. Idempotency Check: if computed within last 1 hour, return cached
         if not force_recompute:
-            cache_cutoff = now - timedelta(hours=1)
             stmt = (
                 select(PatientFeatureSnapshot)
                 .where(PatientFeatureSnapshot.user_id == user_id)
@@ -53,31 +53,18 @@ class FeatureEngine:
         features: dict[str, Any] = {}
         missing_data_fields: list[str] = []
         data_source_timestamps: dict[str, str | None] = {}
-        
-        # Helper to fetch max timestamp safely
-        async def get_max_ts(model, time_col) -> str | None:
-            try:
-                res = (await db.execute(select(func.max(getattr(model, time_col))).where(model.user_id == user_id))).scalar_one_or_none()
-                return res.isoformat() if res else None
-            except Exception:
-                return None
 
-        # Gather max timestamps
-        data_source_timestamps["sleep_logs"] = await get_max_ts(SleepLog, "created_at")
-        data_source_timestamps["medication_logs"] = await get_max_ts(MedicationLog, "taken_at")
-        data_source_timestamps["lifestyle_logs"] = await get_max_ts(LifestyleLog, "created_at")
-        data_source_timestamps["trigger_logs"] = await get_max_ts(TriggerLog, "created_at")
-        data_source_timestamps["manual_seizure_logs"] = await get_max_ts(ManualSeizureLog, "created_at")
-        data_source_timestamps["sos_events"] = await get_max_ts(SosEvent, "created_at")
-
-        # --- SLEEP FEATURES ---
-        sleep_7d = (await db.execute(select(SleepLog).where(SleepLog.user_id == user_id, SleepLog.created_at >= d7))).scalars().all()
-        sleep_30d = (await db.execute(select(SleepLog).where(SleepLog.user_id == user_id, SleepLog.created_at >= d30))).scalars().all()
+        # --- SLEEP FEATURES (Single 30d Query) ---
+        sleep_30d = (await db.execute(
+            select(SleepLog)
+            .where(SleepLog.user_id == user_id, SleepLog.created_at >= d30)
+            .order_by(SleepLog.created_at.desc())
+        )).scalars().all()
+        sleep_7d = [s for s in sleep_30d if s.created_at >= d7]
         
-        last_sleep = (await db.execute(
-            select(SleepLog).where(SleepLog.user_id == user_id).order_by(SleepLog.created_at.desc()).limit(1)
-        )).scalar_one_or_none()
+        last_sleep = sleep_30d[0] if sleep_30d else None
         features["last_sleep_hours"] = round(last_sleep.duration_minutes / 60.0, 1) if last_sleep else None
+        data_source_timestamps["sleep_logs"] = last_sleep.created_at.isoformat() if last_sleep and last_sleep.created_at else None
 
         features["sleep_log_count_7d"] = len(sleep_7d)
         if len(sleep_7d) > 0:
@@ -100,14 +87,18 @@ class FeatureEngine:
             features["avg_sleep_hours_30d"] = 0.0
             missing_data_fields.append("avg_sleep_hours_30d")
 
-        # --- MEDICATION FEATURES ---
+        # --- MEDICATION FEATURES (Single 30d Query) ---
         active_meds = (await db.execute(select(func.count(Medication.id)).where(Medication.user_id == user_id, Medication.is_active == True))).scalar_one_or_none() or 0
         features["active_medication_count"] = active_meds
 
         if active_meds > 0:
-            # Naive adherence rate for MVP: taken / (taken + missed) in window. 
-            med_logs_7d = (await db.execute(select(MedicationLog).where(MedicationLog.user_id == user_id, MedicationLog.taken_at >= d7))).scalars().all()
-            med_logs_30d = (await db.execute(select(MedicationLog).where(MedicationLog.user_id == user_id, MedicationLog.taken_at >= d30))).scalars().all()
+            med_logs_30d = (await db.execute(
+                select(MedicationLog)
+                .where(MedicationLog.user_id == user_id, MedicationLog.taken_at >= d30)
+                .order_by(MedicationLog.taken_at.desc())
+            )).scalars().all()
+            med_logs_7d = [l for l in med_logs_30d if l.taken_at >= d7]
+            data_source_timestamps["medication_logs"] = med_logs_30d[0].taken_at.isoformat() if med_logs_30d and med_logs_30d[0].taken_at else None
             
             def calc_adherence(logs):
                 if not logs: return 0.0
@@ -117,10 +108,9 @@ class FeatureEngine:
             features["med_adherence_rate_7d"] = calc_adherence(med_logs_7d)
             features["med_adherence_rate_30d"] = calc_adherence(med_logs_30d)
             
-            # Consecutive missed
-            all_recent_logs = (await db.execute(select(MedicationLog).where(MedicationLog.user_id == user_id).order_by(MedicationLog.taken_at.desc()).limit(10))).scalars().all()
+            # Consecutive missed from recent logs
             missed_streak = 0
-            for log in all_recent_logs:
+            for log in med_logs_30d[:10]:
                 if log.status == "MISSED":
                     missed_streak += 1
                 else:
@@ -130,11 +120,17 @@ class FeatureEngine:
             features["med_adherence_rate_7d"] = 100.0
             features["med_adherence_rate_30d"] = 100.0
             features["consecutive_missed_med_logs"] = 0
+            data_source_timestamps["medication_logs"] = None
             missing_data_fields.extend(["med_adherence_rate_7d", "med_adherence_rate_30d"])
 
         # --- LIFESTYLE & STRESS FEATURES ---
-        lifestyle_7d = (await db.execute(select(LifestyleLog).where(LifestyleLog.user_id == user_id, LifestyleLog.created_at >= d7))).scalars().all()
+        lifestyle_7d = (await db.execute(
+            select(LifestyleLog)
+            .where(LifestyleLog.user_id == user_id, LifestyleLog.created_at >= d7)
+            .order_by(LifestyleLog.created_at.desc())
+        )).scalars().all()
         features["lifestyle_log_count_7d"] = len(lifestyle_7d)
+        data_source_timestamps["lifestyle_logs"] = lifestyle_7d[0].created_at.isoformat() if lifestyle_7d and lifestyle_7d[0].created_at else None
         
         stress_logs = [l for l in lifestyle_7d if l.log_type == "STRESS"]
         if stress_logs and all(l.metadata_dict and "intensity" in l.metadata_dict for l in stress_logs):
@@ -144,9 +140,14 @@ class FeatureEngine:
             missing_data_fields.append("avg_stress_level_7d")
 
         # --- TRIGGER FEATURES ---
-        triggers_7d = (await db.execute(select(TriggerLog).where(TriggerLog.user_id == user_id, TriggerLog.created_at >= d7))).scalars().all()
+        triggers_7d = (await db.execute(
+            select(TriggerLog)
+            .where(TriggerLog.user_id == user_id, TriggerLog.created_at >= d7)
+            .order_by(TriggerLog.created_at.desc())
+        )).scalars().all()
         features["trigger_log_count_7d"] = len(triggers_7d)
-        features["trigger_count_7d"] = len(triggers_7d) # redundant but keeps schema compat
+        features["trigger_count_7d"] = len(triggers_7d)
+        data_source_timestamps["trigger_logs"] = triggers_7d[0].created_at.isoformat() if triggers_7d and triggers_7d[0].created_at else None
         
         if triggers_7d:
             trigger_names = [t.trigger_name for t in triggers_7d]
@@ -158,23 +159,33 @@ class FeatureEngine:
             features["most_common_trigger_count_7d"] = 0
             missing_data_fields.append("most_common_trigger_7d")
 
-        # --- SEIZURE FEATURES ---
-        sz_7d = (await db.execute(select(func.count(ManualSeizureLog.id)).where(ManualSeizureLog.user_id == user_id, ManualSeizureLog.occurred_at >= d7))).scalar_one_or_none() or 0
-        sz_30d = (await db.execute(select(func.count(ManualSeizureLog.id)).where(ManualSeizureLog.user_id == user_id, ManualSeizureLog.occurred_at >= d30))).scalar_one_or_none() or 0
+        # --- SEIZURE FEATURES (Single 30d Query) ---
+        sz_30d_logs = (await db.execute(
+            select(ManualSeizureLog.occurred_at)
+            .where(ManualSeizureLog.user_id == user_id, ManualSeizureLog.occurred_at >= d30)
+            .order_by(ManualSeizureLog.occurred_at.desc())
+        )).scalars().all()
         
-        features["manual_seizure_count_7d"] = sz_7d
-        features["manual_seizure_count_30d"] = sz_30d
+        features["manual_seizure_count_30d"] = len(sz_30d_logs)
+        features["manual_seizure_count_7d"] = sum(1 for ts in sz_30d_logs if ts >= d7)
+        data_source_timestamps["manual_seizure_logs"] = sz_30d_logs[0].isoformat() if sz_30d_logs else None
         
-        last_sz = (await db.execute(select(ManualSeizureLog.occurred_at).where(ManualSeizureLog.user_id == user_id).order_by(ManualSeizureLog.occurred_at.desc()).limit(1))).scalar_one_or_none()
-        if last_sz:
-            features["days_since_last_manual_seizure"] = (now - last_sz).days
+        if sz_30d_logs:
+            features["days_since_last_manual_seizure"] = (now - sz_30d_logs[0]).days
         else:
-            features["days_since_last_manual_seizure"] = 9999
-            missing_data_fields.append("days_since_last_manual_seizure")
+            # Check all-time last seizure if none in past 30 days
+            last_sz = (await db.execute(select(ManualSeizureLog.occurred_at).where(ManualSeizureLog.user_id == user_id).order_by(ManualSeizureLog.occurred_at.desc()).limit(1))).scalar_one_or_none()
+            if last_sz:
+                features["days_since_last_manual_seizure"] = (now - last_sz).days
+                data_source_timestamps["manual_seizure_logs"] = last_sz.isoformat()
+            else:
+                features["days_since_last_manual_seizure"] = 9999
+                missing_data_fields.append("days_since_last_manual_seizure")
 
         # --- EMERGENCY FEATURES ---
         sos_30d = (await db.execute(select(func.count(SosEvent.id)).where(SosEvent.user_id == user_id, SosEvent.created_at >= d30))).scalar_one_or_none() or 0
         features["sos_event_count_30d"] = sos_30d
+        data_source_timestamps["sos_events"] = None
         
         has_contacts = (await db.execute(select(func.count(EmergencyContact.id)).where(EmergencyContact.user_id == user_id))).scalar_one_or_none() or 0
         features["has_emergency_contacts"] = has_contacts > 0
@@ -202,7 +213,6 @@ class FeatureEngine:
                 )).scalar_one_or_none() or 0
                 features["eeg_seizure_detections_30d"] = detections
             except Exception:
-                # Silently fallback to 0 if tables are missing/schema changed
                 pass
 
         # Calculate completeness score
@@ -213,6 +223,18 @@ class FeatureEngine:
             "7d": d7.isoformat(),
             "30d": d30.isoformat()
         }
+
+        # Concurrency safety: check if another concurrent request just inserted a snapshot
+        if not force_recompute:
+            concurrent_check = (await db.execute(
+                select(PatientFeatureSnapshot)
+                .where(PatientFeatureSnapshot.user_id == user_id)
+                .where(PatientFeatureSnapshot.calculated_at >= cache_cutoff)
+                .order_by(PatientFeatureSnapshot.calculated_at.desc())
+                .limit(1)
+            )).scalar_one_or_none()
+            if concurrent_check:
+                return concurrent_check
 
         # Create and persist snapshot
         snapshot = PatientFeatureSnapshot(

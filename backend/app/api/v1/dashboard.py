@@ -166,12 +166,15 @@ async def get_dashboard_stats(db: DbDep, target_user_id: TargetPatientIdForRead)
     taken, missed, total = med_query.first() or (0, 0, 0)
     adherence = round((taken / total * 100), 1) if total > 0 else 0.0
 
-    # Calculate streak (consecutive days taken without a MISSED log)
+    # Calculate streak (consecutive days taken without a MISSED log, bounded to 365 days)
+    one_year_ago = datetime.now(timezone.utc) - timedelta(days=365)
     logs_query = await db.execute(
         select(func.date(MedicationLog.taken_at).label("d"), MedicationLog.status)
         .where(MedicationLog.user_id == target_user_id)
+        .where(MedicationLog.taken_at >= one_year_ago)
         .where(MedicationLog.status.in_(["TAKEN", "MISSED"]))
         .order_by(desc("d"))
+        .limit(5000)
     )
     logs = logs_query.all()
     
@@ -196,12 +199,13 @@ async def get_dashboard_stats(db: DbDep, target_user_id: TargetPatientIdForRead)
         elif i > 0: # If there's a day with no logs at all, break streak
             break
 
-    # 4. Stress level (from generic LifestyleLog)
+    # 4. Stress level (from generic LifestyleLog, bounded)
     stress_query = await db.execute(
         select(LifestyleLog.metadata_dict)
         .where(LifestyleLog.user_id == target_user_id)
         .where(LifestyleLog.log_type == "STRESS")
         .where(LifestyleLog.occurred_at >= thirty_days_ago)
+        .limit(500)
     )
     stress_logs = stress_query.scalars().all()
     stress_levels = [log.get("severity", 0) for log in stress_logs if isinstance(log, dict) and "severity" in log]
@@ -218,11 +222,16 @@ async def get_dashboard_stats(db: DbDep, target_user_id: TargetPatientIdForRead)
     )
     most_frequent_triggers = [row[0] for row in triggers_query.all()]
 
-    # 6. Fetch active recommendations from the database
-    rec_stmt = select(Recommendation).where(
-        Recommendation.user_id == target_user_id,
-        Recommendation.is_active == True
-    ).order_by(Recommendation.created_at.desc())
+    # 6. Fetch active recommendations from the database (bounded to top 10)
+    rec_stmt = (
+        select(Recommendation)
+        .where(
+            Recommendation.user_id == target_user_id,
+            Recommendation.is_active == True,
+        )
+        .order_by(Recommendation.created_at.desc())
+        .limit(10)
+    )
     recommendations = (await db.execute(rec_stmt)).scalars().all()
 
     return DashboardStatsOut(
