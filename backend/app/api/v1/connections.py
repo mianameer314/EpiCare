@@ -90,7 +90,7 @@ from app.schemas.common import PaginatedResponse
 )
 async def search_doctors(
     db: DbDep,
-    current_user: User = Depends(RoleChecker([UserRole.PATIENT])),
+    current_user: User = Depends(RoleChecker([UserRole.PATIENT, UserRole.CARETAKER, UserRole.ADMIN])),
     params: PaginationParams = Depends(get_pagination_params),
     pmdc_number: str | None = None,
     name: str | None = None,
@@ -168,7 +168,7 @@ async def search_doctors(
 async def view_public_doctor_photo(
     doctor_id: int,
     db: DbDep,
-    current_user: User = Depends(RoleChecker([UserRole.PATIENT])),
+    current_user: User = Depends(RoleChecker([UserRole.PATIENT, UserRole.CARETAKER, UserRole.ADMIN])),
 ):
     profile = await db.scalar(
         select(DoctorProfile)
@@ -432,6 +432,8 @@ async def approve_connection(
     # Get doctor profile
     result = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
     doctor_profile = result.scalar_one_or_none()
+    if not doctor_profile:
+        raise HTTPException(status_code=404, detail="Doctor profile not found")
     
     # Get connection
     query = select(PatientDoctorNetwork).where(
@@ -772,6 +774,8 @@ async def approve_caretaker_connection(
     # Get caretaker profile
     result = await db.execute(select(CaretakerProfile).where(CaretakerProfile.user_id == current_user.id))
     caretaker_profile = result.scalar_one_or_none()
+    if not caretaker_profile:
+        raise HTTPException(status_code=404, detail="Caretaker profile not found")
     
     # Get connection
     query = select(PatientCaretakerNetwork).where(

@@ -314,7 +314,7 @@ export function DoctorProfileCard({
               <span style={{ fontSize: 'var(--text-sm)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {initialProfile?.pmdc_certificate_name || 'PMDC certificate not uploaded'}
               </span>
-              {initialProfile?.pmdc_certificate_path && (
+              {(initialProfile?.certificate_available || initialProfile?.pmdc_certificate_path || initialProfile?.license_image_url) && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={previewDoctorCertificate}>
                   View / Download
                 </button>
@@ -484,13 +484,13 @@ export function DoctorProfileCard({
                     e.currentTarget.value = '';
                   }}
                 />
-                {(pendingCertificateFile || initialProfile?.pmdc_certificate_path) && !removePendingCertificate && (
+                {(pendingCertificateFile || initialProfile?.certificate_available || initialProfile?.pmdc_certificate_path || initialProfile?.license_image_url) && !removePendingCertificate && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
                     onClick={() => {
                       setPendingCertificateFile(null);
-                      setRemovePendingCertificate(Boolean(initialProfile?.pmdc_certificate_path));
+                      setRemovePendingCertificate(Boolean(initialProfile?.certificate_available || initialProfile?.pmdc_certificate_path || initialProfile?.license_image_url));
                       setUploadError('');
                     }}
                   >
@@ -510,7 +510,7 @@ export function DoctorProfileCard({
                   ? `${pendingCertificateFile.name} — waiting for Save`
                   : initialProfile?.pmdc_certificate_name || 'No certificate selected'}
               </span>
-              {initialProfile?.pmdc_certificate_path && !removePendingCertificate && (
+              {(initialProfile?.certificate_available || initialProfile?.pmdc_certificate_path || initialProfile?.license_image_url) && !removePendingCertificate && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={previewDoctorCertificate}>
                   <FileText size={13} /> View current certificate
                 </button>

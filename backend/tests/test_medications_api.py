@@ -99,17 +99,17 @@ def _setup_doctor_and_patient(client: TestClient, prefix: str):
     return pt_headers, dr_headers, pt_id
 
 
-def test_patient_cannot_prescribe(client):
+def test_patient_can_create_own_medication(client):
     pt_headers, dr_headers, pt_id = _setup_doctor_and_patient(client, "test1")
     
     payload = {
         "name": "Keppra", "dosage": "500mg", "frequency": "Daily", "start_date": "2026-08-01", "is_active": True
     }
     
-    # Patient tries to prescribe -> should fail
+    # Patient creates their own medication entry for self-tracking
     response = client.post(f"/api/v1/medications?patient_user_id={pt_id}", json=payload, headers=pt_headers)
-    assert response.status_code == 403
-    assert "cannot prescribe" in response.text
+    assert response.status_code == 201
+    assert response.json()["name"] == "Keppra"
 
 
 def test_doctor_can_prescribe(client):
@@ -142,11 +142,11 @@ def test_doctor_creates_schedule_patient_logs_dose(client):
     sch_res = client.post(f"/api/v1/medications/{med_id}/schedules?patient_user_id={pt_id}", json=sch_payload, headers=dr_headers)
     assert sch_res.status_code == 201
     
-    # Patient adds schedule -> should fail
+    # Patient can also add schedule for self-tracking reminders
     pt_sch_res = client.post(f"/api/v1/medications/{med_id}/schedules?patient_user_id={pt_id}", json=sch_payload, headers=pt_headers)
-    assert pt_sch_res.status_code == 403
+    assert pt_sch_res.status_code == 201
     
-    # Doctor logs dose -> should fail
+    # Doctor logs dose -> should fail (only patient logs their actual ingestion)
     log_payload = {"status": "TAKEN"}
     dr_log_res = client.post(f"/api/v1/medications/{med_id}/log?patient_user_id={pt_id}", json=log_payload, headers=dr_headers)
     assert dr_log_res.status_code == 403

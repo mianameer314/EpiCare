@@ -29,6 +29,10 @@ export interface DoctorProfileData {
   gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say' | null;
   hospital_affiliation?: string | null;
   license_image_url?: string | null;
+  certificate_available?: boolean;
+  profile_photo_available?: boolean;
+  certificate_url?: string | null;
+  profile_photo_url?: string | null;
   pmdc_certificate_path?: string | null;
   pmdc_certificate_name?: string | null;
   pmdc_certificate_mime_type?: string | null;

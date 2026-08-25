@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UserPlus, Star, Trash2, Edit2, Phone, AlertCircle, Loader2, X } from 'lucide-react';
