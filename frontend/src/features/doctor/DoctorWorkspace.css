@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
   flex-wrap: wrap;
   gap: var(--space-4);
 }
@@ -35,6 +35,44 @@
   grid-template-columns: 320px 1fr;
   gap: var(--space-6);
   align-items: flex-start;
+}
+
+/* Patient Workspace Tabs */
+.doctor-patient-tabs {
+  display: flex;
+  gap: 8px;
+  background: #edf1ee;
+  padding: 5px;
+  border-radius: var(--radius-full, 9999px);
+  box-shadow: inset 2px 2px 5px rgba(160, 175, 165, 0.3), inset -2px -2px 5px #ffffff;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.doctor-patient-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #556b5e;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.doctor-patient-tab:hover {
+  color: #1e3d2b;
+}
+
+.doctor-patient-tab.active {
+  background: #ffffff;
+  color: #166534;
+  box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {

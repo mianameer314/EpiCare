@@ -14,7 +14,8 @@ import {
   ChevronRight,
   ShieldAlert,
   Lock,
-  AlertTriangle,
+  Activity,
+  FileText,
 } from 'lucide-react';
 import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import { usersApi } from '../../api/users';
@@ -43,6 +44,7 @@ export function DoctorWorkspace() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
+  const [patientTab, setPatientTab] = useState<'OVERVIEW' | 'EEG' | 'RECORDS'>('OVERVIEW');
   const [cohortPage, setCohortPage] = useState<number>(1);
   const [prescribeModalOpen, setPrescribeModalOpen] = useState(false);
   const [uploadEEGModalOpen, setUploadEEGModalOpen] = useState(false);
@@ -90,7 +92,7 @@ export function DoctorWorkspace() {
 
   const { data: patientEEGs, isLoading: eegsLoading } = useQuery({
     queryKey: ['doctor', 'patient-eegs', targetPatientUserId],
-    queryFn: () => eegApi.listSessions({ limit: 10, patient_user_id: targetPatientUserId }),
+    queryFn: () => eegApi.listSessions({ limit: 20, patient_user_id: targetPatientUserId }),
     enabled: !!targetPatientUserId,
   });
 
@@ -158,45 +160,68 @@ export function DoctorWorkspace() {
       {/* ── Header ── */}
       <div className="doctor-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <div style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: 'var(--radius-lg)',
-            background: 'var(--color-primary-50)',
-            color: 'var(--color-primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--color-primary-50)',
+              color: 'var(--color-primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <Stethoscope size={24} />
           </div>
           <div>
             <h1>Neurology Clinical Console</h1>
-            <p>Welcome, Dr. {user?.full_name || 'Specialist'}. Monitor your patient cohort and prescribe AED treatments.</p>
+            <p>Welcome, Dr. {user?.full_name || 'Specialist'}. Monitor your patient cohort, EEG telemetry, and medical records.</p>
           </div>
         </div>
 
-        <div
-          className="glass-badge"
-          style={{
-            color: isVerified ? 'var(--color-success)' : '#d97706',
-            fontSize: 'var(--text-xs)',
-          }}
-        >
-          {isVerified ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
-          <span>{isVerified ? 'PMDC Verified Practitioner' : 'PMDC Review Pending'}</span>
+        {/* Verification Status Badge */}
+        <div>
+          {isVerified ? (
+            <span
+              className="glass-badge"
+              style={{
+                color: 'var(--color-success)',
+                border: '1px solid var(--color-success)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 'var(--space-1)',
+                padding: 'var(--space-2) var(--space-3)',
+              }}
+            >
+              <CheckCircle2 size={14} /> PMDC Verified Practitioner
+            </span>
+          ) : (
+            <span
+              className="glass-badge"
+              style={{
+                color: 'var(--color-warning)',
+                border: '1px solid var(--color-warning)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 'var(--space-1)',
+                padding: 'var(--space-2) var(--space-3)',
+              }}
+            >
+              <ShieldAlert size={14} /> PMDC Verification Pending
+            </span>
+          )}
         </div>
       </div>
 
-      {/* ── Unverified Doctor Permission Warning Banner ── */}
+      {/* ── Unverified Clinical Lockdown Banner (Finding 1) ── */}
       {!isVerified && (
         <div
-          className="glass-card"
           style={{
+            background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning)',
             padding: 'var(--space-4) var(--space-5)',
             marginBottom: 'var(--space-6)',
-            background: 'var(--color-warning-bg)',
-            border: '1px solid var(--color-warning-glow)',
             borderRadius: 'var(--radius-lg)',
             display: 'flex',
             alignItems: 'center',
@@ -302,7 +327,9 @@ export function DoctorWorkspace() {
                   return (
                     <div
                       key={p.connection_id}
-                      onClick={() => setSelectedPatientId(p.patient?.id)}
+                      onClick={() => {
+                        setSelectedPatientId(p.patient?.id);
+                      }}
                       style={{
                         padding: 'var(--space-3) var(--space-4)',
                         borderRadius: 'var(--radius-lg)',
@@ -344,7 +371,7 @@ export function DoctorWorkspace() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
           {activePatient ? (
             <>
-              {/* Patient Banner & Actions */}
+              {/* Patient Banner & Modular Workspace Tabs */}
               <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
                   <div>
@@ -374,7 +401,7 @@ export function DoctorWorkspace() {
                       }}
                     >
                       {!isVerified ? <Lock size={13} /> : <BrainCircuit size={14} />}
-                      <span>Upload EEG for Patient</span>
+                      <span>Upload EEG</span>
                     </button>
 
                     <button
@@ -391,157 +418,244 @@ export function DoctorWorkspace() {
                       }}
                     >
                       {!isVerified ? <Lock size={13} /> : <PlusCircle size={14} />}
-                      <span>Prescribe AED Medication</span>
+                      <span>Prescribe AED</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Patient 30-Day Clinical Metrics */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--space-3)', marginTop: 'var(--space-6)' }}>
-                  <div style={{ padding: 'var(--space-3)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Seizures (Past 30d)</div>
-                    <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'bold', color: 'var(--color-error)' }}>
-                      {statsLoading ? '...' : patientStats?.total_seizures_past_30_days ?? 0}
-                    </div>
-                  </div>
+                {/* Patient Workspace Navigation Tabs */}
+                <div className="doctor-patient-tabs">
+                  <button
+                    className={`doctor-patient-tab ${patientTab === 'OVERVIEW' ? 'active' : ''}`}
+                    onClick={() => setPatientTab('OVERVIEW')}
+                  >
+                    <Activity size={15} />
+                    <span>Overview &amp; Vitals</span>
+                  </button>
 
-                  <div style={{ padding: 'var(--space-3)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Days Seizure-Free</div>
-                    <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'bold', color: 'var(--color-success)' }}>
-                      {statsLoading ? '...' : patientStats?.days_since_last_seizure ?? '30+'}
-                    </div>
-                  </div>
+                  <button
+                    className={`doctor-patient-tab ${patientTab === 'EEG' ? 'active' : ''}`}
+                    onClick={() => setPatientTab('EEG')}
+                  >
+                    <BrainCircuit size={15} />
+                    <span>EEG Diagnostics ({patientEEGs?.items?.length || 0})</span>
+                  </button>
 
-                  <div style={{ padding: 'var(--space-3)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Medication Adherence</div>
-                    <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'bold', color: 'var(--color-primary)' }}>
-                      {statsLoading ? '...' : `${patientStats?.medication_adherence_percent ?? 0}%`}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: 'var(--space-3)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Avg Sleep Duration</div>
-                    <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'bold', color: 'var(--color-secondary)' }}>
-                      {statsLoading ? '...' : `${patientStats?.avg_sleep_hours ?? 0} hrs`}
-                    </div>
-                  </div>
+                  <button
+                    className={`doctor-patient-tab ${patientTab === 'RECORDS' ? 'active' : ''}`}
+                    onClick={() => setPatientTab('RECORDS')}
+                  >
+                    <FileText size={15} />
+                    <span>Medical Records &amp; Reports</span>
+                  </button>
                 </div>
               </div>
 
-              {/* Patient EEG Recordings Hub */}
-              <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
-                <div className="bento-header" style={{ marginBottom: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                    <BrainCircuit size={18} style={{ color: 'var(--color-primary)' }} />
-                    <h3>Diagnostic EEG Recordings & Spectrograms</h3>
-                  </div>
-                  <span className="glass-badge">{patientEEGs?.items?.length || 0} Sessions</span>
-                </div>
-
-                {eegsLoading ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                    {[1, 2].map(i => <div key={i} className="skeleton" style={{ height: '48px', borderRadius: 'var(--radius-md)' }} />)}
-                  </div>
-                ) : !patientEEGs || patientEEGs.items.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: 'var(--space-6)', color: 'var(--color-text-muted)', fontSize: 'var(--text-xs)' }}>
-                    No EEG sessions on file for this patient. Click "Upload EEG for Patient" to begin diagnostic analysis.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                    {patientEEGs.items.map((session: EegSession) => (
-                      <div
-                        key={session.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: 'var(--space-3) var(--space-4)',
-                          background: 'var(--color-surface)',
-                          borderRadius: 'var(--radius-lg)',
-                          border: '1px solid var(--color-border-subtle)',
-                          flexWrap: 'wrap',
-                          gap: 'var(--space-2)',
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{session.original_filename}</div>
-                          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
-                            {new Date(session.created_at).toLocaleDateString()} · Status: <strong>{session.status}</strong>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          {session.is_shared_with_patient !== false ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                background: '#f0fdf4',
-                                color: '#166534',
-                                border: '1px solid #bbf7d0',
-                              }}
-                            >
-                              ● Shared with Patient
-                            </span>
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '6px',
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                background: '#fffbeb',
-                                color: '#b45309',
-                                border: '1px solid #fde68a',
-                              }}
-                            >
-                              🔒 Doctor Review Only
-                            </span>
-                          )}
-
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', border: '1px solid var(--color-border-subtle)' }}
-                            onClick={() =>
-                              visibilityMutation.mutate({
-                                sessionId: session.id,
-                                isShared: !(session.is_shared_with_patient !== false),
-                              })
-                            }
-                            disabled={visibilityMutation.isPending}
-                            title="Toggle whether the patient can see this recording and AI spectrogram"
-                          >
-                            {session.is_shared_with_patient !== false ? 'Make Private' : 'Share with Patient'}
-                          </button>
-
-                          <button
-                            className="btn btn-outline btn-sm"
-                            onClick={() => setSelectedSessionId(session.id)}
-                          >
-                            View ML Spectrogram & Probabilities
-                          </button>
+              {/* ── TAB 1: OVERVIEW & VITALS ── */}
+              {patientTab === 'OVERVIEW' && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}
+                >
+                  {/* Patient 30-Day Clinical Metrics */}
+                  <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 16px 0', color: '#1e3d2b' }}>
+                      30-Day Clinical Metrics &amp; Telemetry
+                    </h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 'var(--space-3)' }}>
+                      <div style={{ padding: 'var(--space-4)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Seizures (Past 30d)</div>
+                        <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 'bold', color: 'var(--color-error)', marginTop: '4px' }}>
+                          {statsLoading ? '...' : patientStats?.total_seizures_past_30_days ?? 0}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              {/* Mutual Clinical Document Hub */}
-              <ClinicalDocumentsHub
-                patientId={targetPatientUserId!}
-                patientName={activePatient.patient?.full_name || 'Patient'}
-                isDoctorView={true}
-                doctorId={user?.id}
-              />
+                      <div style={{ padding: 'var(--space-4)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Days Seizure-Free</div>
+                        <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 'bold', color: 'var(--color-success)', marginTop: '4px' }}>
+                          {statsLoading ? '...' : patientStats?.days_since_last_seizure ?? '30+'}
+                        </div>
+                      </div>
+
+                      <div style={{ padding: 'var(--space-4)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Medication Adherence</div>
+                        <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 'bold', color: 'var(--color-primary)', marginTop: '4px' }}>
+                          {statsLoading ? '...' : `${patientStats?.medication_adherence_percent ?? 0}%`}
+                        </div>
+                      </div>
+
+                      <div style={{ padding: 'var(--space-4)', background: 'var(--color-surface)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-subtle)' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Avg Sleep Duration</div>
+                        <div style={{ fontSize: 'var(--text-2xl)', fontWeight: 'bold', color: 'var(--color-secondary)', marginTop: '4px' }}>
+                          {statsLoading ? '...' : `${patientStats?.avg_sleep_hours ?? 0} hrs`}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* ── TAB 2: DIAGNOSTIC EEG RECORDINGS & ML ── */}
+              {patientTab === 'EEG' && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
+                    <div className="bento-header" style={{ marginBottom: 'var(--space-4)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                        <BrainCircuit size={18} style={{ color: 'var(--color-primary)' }} />
+                        <h3>Diagnostic EEG Recordings &amp; Spectrograms</h3>
+                      </div>
+                      <span className="glass-badge">{patientEEGs?.items?.length || 0} Sessions</span>
+                    </div>
+
+                    {eegsLoading ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+                        {[1, 2].map(i => <div key={i} className="skeleton" style={{ height: '48px', borderRadius: 'var(--radius-md)' }} />)}
+                      </div>
+                    ) : !patientEEGs || patientEEGs.items.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: 'var(--space-8)', color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
+                        <BrainCircuit size={36} style={{ color: '#94a3b8', margin: '0 auto 8px auto' }} />
+                        <p style={{ margin: 0 }}>No EEG sessions on file for this patient.</p>
+                        <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                          Click "Upload EEG" above to begin diagnostic ML inference for {activePatient.patient?.full_name}.
+                        </p>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+                        {patientEEGs.items.map((session: EegSession) => {
+                          const isDoctorUpload = session.uploaded_by_user_id === user?.id;
+                          return (
+                            <div
+                              key={session.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: 'var(--space-3) var(--space-4)',
+                                background: 'var(--color-surface)',
+                                borderRadius: 'var(--radius-lg)',
+                                border: '1px solid var(--color-border-subtle)',
+                                flexWrap: 'wrap',
+                                gap: 'var(--space-2)',
+                              }}
+                            >
+                              <div>
+                                <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{session.original_filename}</div>
+                                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                                  {new Date(session.created_at).toLocaleDateString()} · Status: <strong>{session.status}</strong>
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                {/* Fixed Visibility: If uploaded by patient, show patient badge & hide Make Private */}
+                                {!isDoctorUpload ? (
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      padding: '3px 8px',
+                                      borderRadius: '6px',
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      background: '#eff6ff',
+                                      color: '#1e40af',
+                                      border: '1px solid #bfdbfe',
+                                    }}
+                                  >
+                                    ● Uploaded by Patient
+                                  </span>
+                                ) : (
+                                  <>
+                                    {session.is_shared_with_patient !== false ? (
+                                      <span
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '4px',
+                                          padding: '3px 8px',
+                                          borderRadius: '6px',
+                                          fontSize: '11px',
+                                          fontWeight: 700,
+                                          background: '#f0fdf4',
+                                          color: '#166534',
+                                          border: '1px solid #bbf7d0',
+                                        }}
+                                      >
+                                        ● Shared with Patient
+                                      </span>
+                                    ) : (
+                                      <span
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '4px',
+                                          padding: '3px 8px',
+                                          borderRadius: '6px',
+                                          fontSize: '11px',
+                                          fontWeight: 700,
+                                          background: '#fffbeb',
+                                          color: '#b45309',
+                                          border: '1px solid #fde68a',
+                                        }}
+                                      >
+                                        🔒 Doctor Review Only
+                                      </span>
+                                    )}
+
+                                    <button
+                                      className="btn btn-ghost btn-sm"
+                                      style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', border: '1px solid var(--color-border-subtle)' }}
+                                      onClick={() =>
+                                        visibilityMutation.mutate({
+                                          sessionId: session.id,
+                                          isShared: !(session.is_shared_with_patient !== false),
+                                        })
+                                      }
+                                      disabled={visibilityMutation.isPending}
+                                      title="Toggle whether the patient can see this recording and AI spectrogram"
+                                    >
+                                      {session.is_shared_with_patient !== false ? 'Make Private' : 'Share with Patient'}
+                                    </button>
+                                  </>
+                                )}
+
+                                <button
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => setSelectedSessionId(session.id)}
+                                >
+                                  View ML Spectrogram &amp; Probabilities
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* ── TAB 3: DEDICATED MEDICAL RECORDS & CLINICAL REPORTS ── */}
+              {patientTab === 'RECORDS' && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <ClinicalDocumentsHub
+                    patientId={targetPatientUserId!}
+                    patientName={activePatient.patient?.full_name || 'Patient'}
+                    isDoctorView={true}
+                    doctorId={user?.id}
+                  />
+                </motion.div>
+              )}
             </>
           ) : (
             <div className="glass-card" style={{ padding: 'var(--space-12)', textAlign: 'center', color: 'var(--color-text-muted)' }}>

@@ -6,7 +6,6 @@ import {
   UploadCloud,
   Download,
   Trash2,
-  PlusCircle,
   X,
   Clock,
   User,
@@ -16,6 +15,9 @@ import {
   Eye,
   ExternalLink,
   Loader2,
+  Search,
+  FilePlus2,
+  ShieldCheck,
 } from 'lucide-react';
 import { clinicalDocumentsApi } from '../../../api/clinicalDocuments';
 import type { ClinicalDocument, ClinicalDocumentType } from '../../../types/clinicalDocument';
@@ -39,6 +41,13 @@ function formatDoctorName(name?: string | null): string {
   return /^dr\.?\s+/i.test(trimmed) ? trimmed : `Dr. ${trimmed}`;
 }
 
+function getDisplayTitle(rawTitle: string): string {
+  return rawTitle
+    .replace(/\s*\(\d{4}[-/]\d{2}[-/]\d{2}\)\s*$/i, '')
+    .replace(/\s*\(\d{2}[-/]\d{2}[-/]\d{4}\)\s*$/i, '')
+    .trim();
+}
+
 export function ClinicalDocumentsHub({
   patientId,
   patientName,
@@ -50,7 +59,8 @@ export function ClinicalDocumentsHub({
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'SENT' | 'RECEIVED' | 'LABS'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [viewingDoc, setViewingDoc] = useState<{ id: number; title: string; url: string; isPdf: boolean } | null>(null);
@@ -208,14 +218,20 @@ export function ClinicalDocumentsHub({
 
   // Filter logic
   const filteredDocuments = documents.filter((doc) => {
-    if (activeTab === 'ALL') return true;
-    if (isDoctorView) {
-      if (activeTab === 'SENT') return doc.uploaded_by_role === 'DOCTOR';
-      if (activeTab === 'RECEIVED') return doc.uploaded_by_role === 'PATIENT';
-    } else {
-      if (activeTab === 'SENT') return doc.uploaded_by_role === 'PATIENT';
-      if (activeTab === 'RECEIVED') return doc.uploaded_by_role === 'DOCTOR';
+    // Search matching
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const matchTitle = doc.title.toLowerCase().includes(q);
+      const matchUploader = (doc.uploader_name || '').toLowerCase().includes(q);
+      const matchNotes = (doc.notes || '').toLowerCase().includes(q);
+      if (!matchTitle && !matchUploader && !matchNotes) return false;
     }
+
+    // Tab matching
+    if (activeTab === 'ALL') return true;
+    if (activeTab === 'SENT') return doc.uploaded_by_role === 'DOCTOR';
+    if (activeTab === 'RECEIVED') return doc.uploaded_by_role === 'PATIENT';
+    if (activeTab === 'LABS') return doc.document_type === 'EXTERNAL_LAB_MRI';
     return true;
   });
 
@@ -237,9 +253,9 @@ export function ClinicalDocumentsHub({
   const getTypeLabel = (type: ClinicalDocumentType) => {
     switch (type) {
       case 'CONSULTATION_NOTE':
-        return 'Consultation Note';
+        return 'Doctor Consultation Note';
       case 'HEALTH_SUMMARY':
-        return 'Health Summary';
+        return 'Health & Seizure Summary';
       case 'EXTERNAL_LAB_MRI':
         return 'Lab / MRI Scan';
       case 'PRESCRIPTION_RECORD':
@@ -251,65 +267,89 @@ export function ClinicalDocumentsHub({
 
   return (
     <div className="clinical-docs-hub">
-      {/* Header */}
+      {/* ── Professional Header ── */}
       <div className="clinical-docs-header">
         <div className="clinical-docs-title-group">
           <div className="clinical-docs-icon">
             <FileText size={22} />
           </div>
           <div>
-            <h3 className="clinical-docs-title">Mutual Clinical Document Hub</h3>
+            <div className="clinical-docs-pretitle">
+              <ShieldCheck size={13} />
+              <span>PATIENT CLINICAL DOSSIER &amp; VAULT</span>
+            </div>
+            <h3 className="clinical-docs-title">Medical Records &amp; Clinical Reports</h3>
             <p className="clinical-docs-subtitle">
-              Exchange clinical reports, consultation notes, and health summaries with {patientName}
+              Encrypted bidirectional exchange of neurology consultation notes, seizure summaries, and MRI/lab scans with <strong>{patientName}</strong>.
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {/* Tabs */}
-          <div className="clinical-docs-tabs">
-            <button
-              className={`clinical-docs-tab-btn ${activeTab === 'ALL' ? 'active' : ''}`}
-              onClick={() => setActiveTab('ALL')}
-            >
-              All ({documents.length})
-            </button>
-            <button
-              className={`clinical-docs-tab-btn ${activeTab === 'SENT' ? 'active' : ''}`}
-              onClick={() => setActiveTab('SENT')}
-            >
-              {isDoctorView ? 'Sent to Patient' : 'Sent by Me'}
-            </button>
-            <button
-              className={`clinical-docs-tab-btn ${activeTab === 'RECEIVED' ? 'active' : ''}`}
-              onClick={() => setActiveTab('RECEIVED')}
-            >
-              {isDoctorView ? 'From Patient' : 'From Doctor'}
-            </button>
-          </div>
+        <button
+          className="clinical-doc-btn primary"
+          onClick={() => setModalOpen(true)}
+          style={{ padding: '9px 16px', fontSize: '0.84rem' }}
+        >
+          <FilePlus2 size={16} />
+          <span>Upload Clinical Document</span>
+        </button>
+      </div>
 
-          <Button
-            size="sm"
-            onClick={() => setModalOpen(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+      {/* ── Filter Tabs & Search Controls ── */}
+      <div className="clinical-docs-controls-row">
+        <div className="clinical-docs-tabs">
+          <button
+            className={`clinical-docs-tab-btn ${activeTab === 'ALL' ? 'active' : ''}`}
+            onClick={() => setActiveTab('ALL')}
           >
-            <PlusCircle size={15} />
-            <span>Upload Document</span>
-          </Button>
+            All Records ({documents.length})
+          </button>
+          <button
+            className={`clinical-docs-tab-btn ${activeTab === 'SENT' ? 'active' : ''}`}
+            onClick={() => setActiveTab('SENT')}
+          >
+            Doctor Notes ({documents.filter((d) => d.uploaded_by_role === 'DOCTOR').length})
+          </button>
+          <button
+            className={`clinical-docs-tab-btn ${activeTab === 'RECEIVED' ? 'active' : ''}`}
+            onClick={() => setActiveTab('RECEIVED')}
+          >
+            From Patient ({documents.filter((d) => d.uploaded_by_role === 'PATIENT').length})
+          </button>
+          <button
+            className={`clinical-docs-tab-btn ${activeTab === 'LABS' ? 'active' : ''}`}
+            onClick={() => setActiveTab('LABS')}
+          >
+            Labs &amp; Scans ({documents.filter((d) => d.document_type === 'EXTERNAL_LAB_MRI').length})
+          </button>
+        </div>
+
+        <div className="clinical-docs-search-wrapper">
+          <Search size={15} className="clinical-docs-search-icon" />
+          <input
+            type="text"
+            className="clinical-docs-search-input"
+            placeholder="Search records by title, remarks..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
       </div>
 
-      {/* Document List */}
+      {/* ── Document List ── */}
       {isLoading ? (
-        <div style={{ padding: '24px', textAlign: 'center', color: '#6b7c72', fontSize: '0.9rem' }}>
-          Loading shared documents...
+        <div style={{ padding: '36px', textAlign: 'center', color: '#6b7c72', fontSize: '0.92rem' }}>
+          <Loader2 size={24} className="animate-spin" style={{ margin: '0 auto 8px auto', color: '#2d5a3f' }} />
+          Loading patient clinical records...
         </div>
       ) : filteredDocuments.length === 0 ? (
-        <div style={{ padding: '32px 20px', textAlign: 'center', background: '#ffffff', borderRadius: '16px', border: '1px dashed rgba(45, 90, 63, 0.2)' }}>
-          <FileCheck size={36} style={{ color: '#88988e', margin: '0 auto 10px auto' }} />
-          <p style={{ margin: 0, fontWeight: 600, color: '#1e3d2b' }}>No clinical documents in this view</p>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.8rem', color: '#6b7c72' }}>
-            Click "Upload Document" to share clinical notes, diagnostic evaluations, or health summaries.
+        <div style={{ padding: '40px 20px', textAlign: 'center', background: '#ffffff', borderRadius: '18px', border: '1.5px dashed rgba(45, 90, 63, 0.2)' }}>
+          <FileCheck size={40} style={{ color: '#88988e', margin: '0 auto 12px auto' }} />
+          <h4 style={{ margin: 0, fontWeight: 700, color: '#1e3d2b', fontSize: '1.05rem' }}>No clinical documents found</h4>
+          <p style={{ margin: '6px 0 0 0', fontSize: '0.84rem', color: '#6b7c72', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
+            {searchQuery
+              ? `No records match "${searchQuery}". Try adjusting or clearing your search.`
+              : `Upload a consultation report or seizure management plan to begin ${patientName}'s clinical archive.`}
           </p>
         </div>
       ) : (
@@ -321,8 +361,8 @@ export function ClinicalDocumentsHub({
                   <FileText size={22} />
                 </div>
                 <div className="clinical-doc-details">
-                  <h4 className="clinical-doc-name" title={doc.title}>
-                    {doc.title}
+                  <h4 className="clinical-doc-name" title={getDisplayTitle(doc.title)}>
+                    {getDisplayTitle(doc.title)}
                   </h4>
                   <div className="clinical-doc-meta">
                     <span className={`clinical-doc-badge ${getBadgeClass(doc.document_type)}`}>
@@ -335,7 +375,7 @@ export function ClinicalDocumentsHub({
                         </strong>
                       ) : (
                         <strong style={{ color: '#1e40af', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <User size={12} /> {doc.uploader_name || 'Patient'}
+                          <User size={12} /> {doc.uploader_name || patientName}
                         </strong>
                       )}
                     </span>
