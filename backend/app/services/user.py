@@ -70,12 +70,38 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="PMDC number is required for doctors")
 
-    # 2. Check Doctor PMDC in main profiles
+    # 2. Check Doctor PMDC in main profiles and handle certificate
+    cert_path = None
+    cert_filename = None
+    cert_mime = None
+    cert_size = None
+
     if data.role == UserRole.DOCTOR:
         from app.models.doctor_profile import DoctorProfile
         res = await db.execute(select(DoctorProfile).where(DoctorProfile.pmdc_number == data.pmdc_number))
         if res.scalar_one_or_none():
             raise conflict_error("PMDC_ALREADY_REGISTERED", "A doctor with this PMDC number already exists.")
+
+        if data.certificate_base64:
+            import base64
+            from fastapi import HTTPException
+            from app.services.storage.service import get_storage_service
+            from app.services.storage.validator import validate_magic_bytes, sanitize_filename
+
+            try:
+                raw_b64 = data.certificate_base64
+                if "," in raw_b64:
+                    raw_b64 = raw_b64.split(",", 1)[1]
+                cert_bytes = base64.b64decode(raw_b64)
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid base64 certificate data.")
+
+            cert_filename = sanitize_filename(data.certificate_name or "doctor-license.pdf")
+            cert_mime = validate_magic_bytes(cert_bytes, cert_filename, ["application/pdf", "image/jpeg", "image/png", "image/webp"])
+            storage = get_storage_service()
+            cert_path = storage.save_doctor_file(cert_bytes, cert_filename)
+            cert_size = len(cert_bytes)
+            storage.clear_pending()
 
     otp_plain = _generate_otp()
     
@@ -89,6 +115,11 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
         pending.full_name = data.full_name
         pending.role = data.role
         pending.pmdc_number = data.pmdc_number
+        if cert_path:
+            pending.pmdc_certificate_path = cert_path
+            pending.pmdc_certificate_name = cert_filename
+            pending.pmdc_certificate_mime_type = cert_mime
+            pending.pmdc_certificate_size = cert_size
         pending.otp_secret_hash = hash_password(otp_plain)
         pending.otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
     else:
@@ -99,6 +130,10 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
             full_name=data.full_name,
             role=data.role,
             pmdc_number=data.pmdc_number,
+            pmdc_certificate_path=cert_path,
+            pmdc_certificate_name=cert_filename,
+            pmdc_certificate_mime_type=cert_mime,
+            pmdc_certificate_size=cert_size,
             otp_secret_hash=hash_password(otp_plain),
             otp_expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)
         )
@@ -175,6 +210,11 @@ async def verify_registration_otp(db: AsyncSession, email: str, otp: str) -> boo
         profile = DoctorProfile(
             user_id=user.id,
             pmdc_number=pending.pmdc_number,
+            pmdc_certificate_path=pending.pmdc_certificate_path,
+            pmdc_certificate_name=pending.pmdc_certificate_name,
+            pmdc_certificate_mime_type=pending.pmdc_certificate_mime_type,
+            pmdc_certificate_size=pending.pmdc_certificate_size,
+            license_image_url=pending.pmdc_certificate_path,
             specialty="Neurologist"
         )
         db.add(profile)

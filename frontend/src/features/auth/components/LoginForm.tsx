@@ -231,9 +231,24 @@ export function LoginForm({ onToggleMode }: LoginFormProps) {
       </div>
 
       {globalError && (
-        <div className="auth-error-banner" role="alert">
-          {globalError}
-        </div>
+        globalError.toLowerCase().includes('pending pmdc') || globalError.toLowerCase().includes('pmdc verification') ? (
+          <div className="login-pending-alert" role="alert">
+            <div className="login-pending-header">
+              <span style={{ fontSize: '1.1rem' }}>⏳</span>
+              <span>Account Pending Clinical Verification</span>
+            </div>
+            <div>
+              Your PMDC credentials and license documentation are currently undergoing clinical review by the <strong>EpiCare Medical Administration</strong>.
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#78350f', borderTop: '1px solid rgba(217, 119, 6, 0.2)', paddingTop: '6px' }}>
+              You will receive an official approval email once verified. For urgent inquiries, reach out to <a href="mailto:support@epicare.ai" style={{ color: '#b45309', fontWeight: 600 }}>support@epicare.ai</a>.
+            </div>
+          </div>
+        ) : (
+          <div className="auth-error-banner" role="alert">
+            {globalError}
+          </div>
+        )
       )}
       
       {globalSuccess && forgotPasswordStep !== 'otp' && (

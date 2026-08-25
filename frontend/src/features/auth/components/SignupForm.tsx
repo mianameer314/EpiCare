@@ -8,6 +8,7 @@ import { authApi } from '../../../api/auth';
 import type { RegisterPayload } from '../../../types/auth';
 import { motion } from 'framer-motion';
 import { useToast } from '../../../providers/ToastProvider';
+import { FileText, UploadCloud, X, Clock, ShieldAlert, CheckCircle2 } from 'lucide-react';
 
 interface SignupFormProps {
   onToggleMode?: () => void;
@@ -19,11 +20,17 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
   const [globalSuccess, setGlobalSuccess] = useState('');
   const isSubmittingRef = useRef(false);
   const toast = useToast();
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof RegisterPayload | 'confirm_password', string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof RegisterPayload | 'confirm_password' | 'certificate', string>>>({});
   
   // Steps: 'form' -> 'otp' -> 'verified'
   const [step, setStep] = useState<'form' | 'otp' | 'verified'>('form');
   const [registeredEmail, setRegisteredEmail] = useState('');
+
+  // Doctor certificate state
+  const [certificateFile, setCertificateFile] = useState<File | null>(null);
+  const [certificateBase64, setCertificateBase64] = useState<string | null>(null);
+  const [certificateError, setCertificateError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [otpArray, setOtpArray] = useState<string[]>(Array(6).fill(''));
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -72,6 +79,48 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     }
   };
 
+  const handleFileSelection = (file: File) => {
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setCertificateError('Only PDF, JPG, PNG, or WebP documents are allowed.');
+      setCertificateFile(null);
+      setCertificateBase64(null);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setCertificateError('Document size must be under 10MB.');
+      setCertificateFile(null);
+      setCertificateBase64(null);
+      return;
+    }
+    setCertificateError(null);
+    setCertificateFile(file);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = reader.result as string;
+      setCertificateBase64(b64);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      handleFileSelection(file);
+    }
+  };
+
+  const handleRemoveCertificate = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCertificateFile(null);
+    setCertificateBase64(null);
+    setCertificateError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   // Auto-focus first OTP input when step becomes 'otp'
   useEffect(() => {
     if (step === 'otp') {
@@ -117,8 +166,14 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
       errors.role = 'Please select your account role';
     }
 
-    if (formData.role === 'DOCTOR' && !formData.pmdc_number?.trim()) {
-      errors.pmdc_number = 'PMDC registration number is required for doctors';
+    if (formData.role === 'DOCTOR') {
+      if (!formData.pmdc_number?.trim()) {
+        errors.pmdc_number = 'PMDC registration number is required for doctors';
+      }
+      if (!certificateBase64) {
+        errors.certificate = 'PMDC License document or Doctor ID card is required';
+        setCertificateError('PMDC License document or Doctor ID card is required for verification.');
+      }
     }
 
     setFieldErrors(errors);
@@ -146,6 +201,8 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
 
       if (formData.role === 'DOCTOR' && formData.pmdc_number?.trim()) {
         payload.pmdc_number = formData.pmdc_number.trim();
+        payload.certificate_base64 = certificateBase64;
+        payload.certificate_name = certificateFile?.name || 'doctor-license.pdf';
       }
 
       await authApi.register(payload);
@@ -160,7 +217,6 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
       let errorMsg = 'Registration failed. Please check your information and try again.';
       const newFieldErrors: typeof fieldErrors = {};
 
-      // Handle both standard FastAPI 'detail' and our custom global exception format
       const errorObj = errData?.error || errData?.detail?.error;
       const errorCode = errorObj?.code || '';
       const serverMsg = errorObj?.message || (typeof errData?.detail === 'string' ? errData.detail : errData?.message || '');
@@ -191,7 +247,6 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     }
   };
 
-  // Dedicated verification function with automatic feedback
   const submitVerification = async (otpCode: string) => {
     if (otpCode.length !== 6 || isLoading || isSubmittingRef.current) return;
 
@@ -202,7 +257,7 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     try {
       await authApi.verifyEmail({ email: registeredEmail, otp: otpCode });
       setOtpSuccess(true);
-      setGlobalSuccess('Verification successful! Redirecting...');
+      setGlobalSuccess('Verification successful! Finalizing account...');
       toast.success('Email verified successfully!');
       setTimeout(() => {
         setStep('verified');
@@ -222,7 +277,6 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     }
   };
 
-  // OTP Handling
   const handleOtpChange = (index: number, value: string) => {
     if (!/^\d*$/.test(value)) return;
 
@@ -231,12 +285,10 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     setOtpArray(newOtp);
     setOtpError(false);
 
-    // Auto-focus next input
     if (value && index < 5) {
       otpInputRefs.current[index + 1]?.focus();
     }
 
-    // Auto-verify when all 6 digits are entered
     if (newOtp.every((digit) => digit !== '')) {
       submitVerification(newOtp.join(''));
     }
@@ -250,24 +302,13 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
 
   const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').trim();
-    if (/^\d{6}$/.test(pastedData)) {
-      const digits = pastedData.split('');
+    const pasted = e.clipboardData.getData('text').trim();
+    if (/^\d{6}$/.test(pasted)) {
+      const digits = pasted.split('');
       setOtpArray(digits);
       otpInputRefs.current[5]?.focus();
-      submitVerification(pastedData);
+      submitVerification(pasted);
     }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const otpCode = otpArray.join('');
-    if (otpCode.length !== 6) {
-      setOtpError(true);
-      setGlobalError('Please enter all 6 digits of the verification code.');
-      return;
-    }
-    await submitVerification(otpCode);
   };
 
   const handleResendOtp = async () => {
@@ -297,6 +338,72 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     }
   };
 
+  // STEP 3A: DOCTOR VERIFICATION PENDING SCREEN
+  if (step === 'verified' && formData.role === 'DOCTOR') {
+    return (
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="doctor-pending-screen"
+      >
+        <div className="doctor-pending-icon-wrapper">
+          <div className="doctor-pending-icon-pulse">
+            <Clock size={34} />
+          </div>
+        </div>
+
+        <div className="doctor-pending-status-badge">
+          <ShieldAlert size={13} />
+          <span>Pending Clinical Review</span>
+        </div>
+
+        <h2 style={{ fontSize: '1.6rem', color: '#1e3d2b', margin: '0 0 6px 0', fontWeight: 800 }}>
+          Verification Submitted
+        </h2>
+
+        <p style={{ color: '#6b7c72', fontSize: '0.88rem', lineHeight: 1.5, margin: '0 0 16px 0', maxWidth: '380px' }}>
+          Your email has been confirmed. Your PMDC credentials and doctor card documentation have been forwarded to the <strong>EpiCare Medical Administration</strong> for review.
+        </p>
+
+        <div className="doctor-pending-details-box">
+          <div className="doctor-pending-row">
+            <span className="doctor-pending-label">Doctor Name</span>
+            <span className="doctor-pending-val">Dr. {formData.full_name}</span>
+          </div>
+          <div className="doctor-pending-row">
+            <span className="doctor-pending-label">PMDC License #</span>
+            <span className="doctor-pending-val">{formData.pmdc_number}</span>
+          </div>
+          {certificateFile && (
+            <div className="doctor-pending-row">
+              <span className="doctor-pending-label">Uploaded Document</span>
+              <span className="doctor-pending-val" style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {certificateFile.name}
+              </span>
+            </div>
+          )}
+          <div className="doctor-pending-row">
+            <span className="doctor-pending-label">Approval Status</span>
+            <span className="doctor-pending-val" style={{ color: '#d97706', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              ● Awaiting Admin Review
+            </span>
+          </div>
+        </div>
+
+        <p style={{ fontSize: '0.78rem', color: '#88988e', margin: '0 0 20px 0', maxWidth: '360px', lineHeight: 1.4 }}>
+          You will receive an official approval email as soon as your medical license is verified. You can then sign in to access your Clinical Workspace.
+        </p>
+
+        {onToggleMode && (
+          <Button onClick={onToggleMode} className="w-full">
+            Proceed to Sign In
+          </Button>
+        )}
+      </motion.div>
+    );
+  }
+
+  // STEP 3B: PATIENT / CARETAKER VERIFIED SCREEN
   if (step === 'verified') {
     return (
       <motion.div 
@@ -306,7 +413,7 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
         style={{ textAlign: 'center', padding: '40px 20px' }}
       >
         <div style={{ fontSize: '3rem', color: 'var(--color-primary, #1b4332)', marginBottom: '16px' }}>
-          ✓
+          <CheckCircle2 size={56} style={{ color: '#2d5a3f', margin: '0 auto' }} />
         </div>
         <h2 style={{ fontSize: '1.8rem', marginBottom: '8px', color: 'var(--color-primary-dark, #0f2b19)' }}>
           Account Verified!
@@ -324,6 +431,7 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     );
   }
 
+  // STEP 2: OTP VERIFICATION SCREEN
   if (step === 'otp') {
     return (
       <div className="auth-form" style={{ textAlign: 'center' }}>
@@ -346,7 +454,7 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
           </div>
         )}
 
-        <form onSubmit={handleVerifyOtp}>
+        <form onSubmit={(e) => { e.preventDefault(); submitVerification(otpArray.join('')); }}>
           <div className="otp-container">
             {otpArray.map((digit, idx) => (
               <input
@@ -395,6 +503,7 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     );
   }
 
+  // STEP 1: INITIAL REGISTRATION FORM
   return (
     <form onSubmit={handleSubmit} className="auth-form" noValidate>
       <div className="auth-form-header">
@@ -462,18 +571,81 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
       </div>
 
       {formData.role === 'DOCTOR' && (
-        <div className="auth-form-row">
-          <Input
-            id="pmdc_number"
-            name="pmdc_number"
-            label="PMDC Registration Number"
-            value={formData.pmdc_number || ''}
-            onChange={handleChange}
-            error={fieldErrors.pmdc_number}
-            placeholder="12345-P"
-            required
-          />
-        </div>
+        <>
+          <div className="auth-form-row">
+            <Input
+              id="pmdc_number"
+              name="pmdc_number"
+              label="PMDC Registration Number"
+              value={formData.pmdc_number || ''}
+              onChange={handleChange}
+              error={fieldErrors.pmdc_number}
+              placeholder="12345-P"
+              required
+            />
+          </div>
+
+          <div className="pmdc-upload-section">
+            <label className="pmdc-upload-label">
+              <span>PMDC Certificate / Doctor ID Card</span>
+              <span className="pmdc-required-star">*</span>
+            </label>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              onChange={handleFileInputChange}
+              style={{ display: 'none' }}
+              id="pmdc_file_input"
+            />
+
+            {!certificateFile ? (
+              <div 
+                className={`pmdc-dropzone ${certificateError || fieldErrors.certificate ? 'has-error' : ''}`}
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) handleFileSelection(file);
+                }}
+              >
+                <UploadCloud size={28} className="pmdc-dropzone-icon" />
+                <span className="pmdc-dropzone-text">Click or Drag & Drop Doctor Card / PMDC Certificate</span>
+                <span className="pmdc-dropzone-subtext">PDF, JPG, PNG, or WebP up to 10MB (Required for Admin Approval)</span>
+              </div>
+            ) : (
+              <div className="pmdc-selected-card">
+                <div className="pmdc-selected-info">
+                  <FileText size={22} style={{ color: '#166534', flexShrink: 0 }} />
+                  <div className="pmdc-file-details">
+                    <span className="pmdc-file-name" title={certificateFile.name}>
+                      {certificateFile.name}
+                    </span>
+                    <span className="pmdc-file-size">
+                      {(certificateFile.size / 1024 / 1024).toFixed(2)} MB • Ready for submission
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="pmdc-remove-btn"
+                  onClick={handleRemoveCertificate}
+                  title="Remove document"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            {(certificateError || fieldErrors.certificate) && (
+              <span className="pmdc-error-msg">
+                {certificateError || fieldErrors.certificate}
+              </span>
+            )}
+          </div>
+        </>
       )}
 
       <div className="auth-form-row">

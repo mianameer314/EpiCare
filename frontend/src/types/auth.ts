@@ -34,4 +34,7 @@ export interface RegisterPayload {
   full_name: string;
   role: 'PATIENT' | 'DOCTOR' | 'CARETAKER';
   pmdc_number?: string | null;
+  certificate_base64?: string | null;
+  certificate_name?: string | null;
 }
+

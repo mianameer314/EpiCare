@@ -200,3 +200,55 @@ async def send_email(to_email: str, subject: str, html_content: str) -> None:
 
     if not sent:
         logger.warning(f"No email transport configured or all failed. Suppressed email to {to_email}")
+
+
+async def send_doctor_approval_email(email: EmailStr, doctor_name: str, pmdc_number: str) -> None:
+    """Send PMDC verification approval email to the doctor."""
+    logger.info(f"send_doctor_approval_email called for {email} (PMDC: {pmdc_number})")
+    sent = False
+    login_url = f"{settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else 'http://localhost:5173'}/auth"
+    subject = "✓ EpiCare: Your Doctor Profile has been Verified & Approved"
+
+    context = {
+        "doctor_name": doctor_name,
+        "pmdc_number": pmdc_number,
+        "login_url": login_url,
+    }
+
+    if _use_gmail_api():
+        try:
+            html_body = _render_template("doctor_approved.html", context)
+            await _send_via_gmail_api(email, subject, html_body)
+            sent = True
+            logger.info(f"Doctor approval email sent to {email} via Gmail API")
+        except Exception as e:
+            logger.error(
+                f"FAILED to send doctor approval email via Gmail API to {email}: "
+                f"{type(e).__name__}: {str(e)}. Falling back to SMTP...",
+                exc_info=True,
+            )
+
+    if not sent and settings.MAIL_USERNAME and settings.MAIL_PASSWORD:
+        logger.info("Using SMTP transport for doctor approval email")
+        try:
+            await _send_via_smtp(
+                email,
+                subject,
+                "doctor_approved.html",
+                context,
+            )
+            sent = True
+            logger.info(f"Doctor approval email sent to {email} via SMTP fallback")
+        except Exception as e:
+            logger.error(
+                f"FAILED to send doctor approval email via SMTP to {email}: "
+                f"{type(e).__name__}: {str(e)}",
+                exc_info=True,
+            )
+
+    if not sent:
+        recipient_domain = email.split("@")[-1] if "@" in email else "unknown"
+        logger.warning(
+            f"No email transport configured or all transports failed. Doctor approval email could not be delivered to domain: {recipient_domain}."
+        )
+

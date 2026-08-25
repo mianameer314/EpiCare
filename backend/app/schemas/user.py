@@ -37,8 +37,10 @@ class UserRegister(StrictModel):
     full_name: str = Field(..., min_length=1, max_length=150)
     role: PublicRole = Field(default=UserRole.PATIENT)
     
-    # Optional field for doctor registration
+    # Fields for doctor registration
     pmdc_number: str | None = Field(None, description="Required if role is DOCTOR")
+    certificate_base64: str | None = Field(None, description="Base64 encoded PMDC certificate/card (Required if role is DOCTOR)")
+    certificate_name: str | None = Field(None, description="Original filename of PMDC certificate")
 
 
 # ------------------------------------------------------------------

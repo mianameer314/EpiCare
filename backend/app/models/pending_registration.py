@@ -26,6 +26,10 @@ class PendingRegistration(Base):
         nullable=False,
     )
     pmdc_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    pmdc_certificate_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    pmdc_certificate_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    pmdc_certificate_mime_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    pmdc_certificate_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     otp_secret_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     otp_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

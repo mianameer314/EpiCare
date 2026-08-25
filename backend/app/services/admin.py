@@ -68,9 +68,29 @@ async def verify_doctor(db: AsyncSession, doctor_user_id: int, data: DoctorVerif
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Doctor profile not found",
         )
+    
+    was_previously_verified = profile.is_pmdc_verified
     profile.is_pmdc_verified = data.is_verified
     await db.commit()
     await db.refresh(profile)
+
+    # If newly approved, send notification email to the doctor immediately
+    if data.is_verified and not was_previously_verified:
+        try:
+            doctor_user = await get_user_details(db, doctor_user_id)
+            from app.services.email import send_doctor_approval_email
+            import asyncio
+            asyncio.create_task(
+                send_doctor_approval_email(
+                    email=doctor_user.email,
+                    doctor_name=doctor_user.full_name,
+                    pmdc_number=profile.pmdc_number or "N/A"
+                )
+            )
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).error(f"Failed to trigger doctor approval email: {e}")
+
     return profile
 
 
