@@ -13,6 +13,9 @@ import {
   Stethoscope,
   AlertCircle,
   FileCheck,
+  Eye,
+  ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import { clinicalDocumentsApi } from '../../../api/clinicalDocuments';
 import type { ClinicalDocument, ClinicalDocumentType } from '../../../types/clinicalDocument';
@@ -50,6 +53,8 @@ export function ClinicalDocumentsHub({
   const [activeTab, setActiveTab] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<{ id: number; title: string; url: string; isPdf: boolean } | null>(null);
+  const [loadingViewId, setLoadingViewId] = useState<number | null>(null);
 
   // Form State
   const [formTitle, setFormTitle] = useState('');
@@ -150,6 +155,31 @@ export function ClinicalDocumentsHub({
       notes: formNotes.trim() || undefined,
       file: selectedFile,
     });
+  };
+
+  const handleViewDoc = async (doc: ClinicalDocument) => {
+    setLoadingViewId(doc.id);
+    try {
+      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id);
+      const isPdf =
+        doc.file_name?.toLowerCase().endsWith('.pdf') ||
+        blob.type.includes('pdf') ||
+        doc.document_type === 'HEALTH_SUMMARY' ||
+        doc.document_type === 'CONSULTATION_NOTE';
+      const url = window.URL.createObjectURL(blob);
+      setViewingDoc({ id: doc.id, title: doc.title, url, isPdf });
+    } catch (err: any) {
+      toast.error('Failed to open document preview.');
+    } finally {
+      setLoadingViewId(null);
+    }
+  };
+
+  const closeViewerModal = () => {
+    if (viewingDoc?.url) {
+      window.URL.revokeObjectURL(viewingDoc.url);
+    }
+    setViewingDoc(null);
   };
 
   const handleDownload = async (doc: ClinicalDocument) => {
@@ -306,7 +336,7 @@ export function ClinicalDocumentsHub({
                     </span>
                     <span>•</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                      <Clock size={12} /> {new Date(doc.created_at).toLocaleDateString()} at{' '}
+                      <Clock size={12} /> {new Date(doc.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} at{' '}
                       {new Date(doc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     <span>•</span>
@@ -320,8 +350,18 @@ export function ClinicalDocumentsHub({
                 </div>
               </div>
 
-              {/* Actions */}
+              {/* Actions: View PDF + Download + Delete */}
               <div className="clinical-doc-actions">
+                <button
+                  className="clinical-doc-btn secondary"
+                  onClick={() => handleViewDoc(doc)}
+                  disabled={loadingViewId === doc.id}
+                  title="View PDF preview"
+                >
+                  {loadingViewId === doc.id ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                  <span>{loadingViewId === doc.id ? 'Loading...' : 'View PDF'}</span>
+                </button>
+
                 <button
                   className="clinical-doc-btn primary"
                   onClick={() => handleDownload(doc)}
@@ -493,6 +533,68 @@ export function ClinicalDocumentsHub({
                   </Button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Document Lightbox Preview Modal ── */}
+      <AnimatePresence>
+        {viewingDoc && (
+          <div className="clinical-doc-modal-overlay" onClick={closeViewerModal}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="doc-preview-modal-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="doc-preview-modal-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                  <FileText size={20} style={{ color: '#2d5a3f', flexShrink: 0 }} />
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1e3d2b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {viewingDoc.title}
+                  </h3>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <a
+                    href={viewingDoc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="clinical-doc-btn secondary"
+                    style={{ textDecoration: 'none', padding: '6px 12px', fontSize: '0.78rem' }}
+                    title="Open in new browser tab"
+                  >
+                    <ExternalLink size={13} />
+                    <span>Open in New Tab</span>
+                  </a>
+
+                  <button
+                    className="clinical-doc-close-btn"
+                    onClick={closeViewerModal}
+                    title="Close preview"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="doc-preview-modal-body">
+                {viewingDoc.isPdf ? (
+                  <iframe
+                    src={viewingDoc.url}
+                    title={viewingDoc.title}
+                    className="doc-preview-iframe"
+                  />
+                ) : (
+                  <img
+                    src={viewingDoc.url}
+                    alt={viewingDoc.title}
+                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
             </motion.div>
           </div>
         )}

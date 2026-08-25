@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   FilePlus2,
   Lock,
+  Eye,
+  ExternalLink,
+  UserCheck,
+  ChevronDown,
 } from 'lucide-react';
 import { clinicalDocumentsApi } from '../../api/clinicalDocuments';
 import { connectionsApi } from '../../api/connections';
@@ -36,19 +40,42 @@ function formatDoctorName(name?: string | null): string {
   return /^dr\.?\s+/i.test(trimmed) ? trimmed : `Dr. ${trimmed}`;
 }
 
+function getDisplayTitle(rawTitle: string): string {
+  return rawTitle
+    .replace(/\s*\(\d{4}[-/]\d{2}[-/]\d{2}\)\s*$/i, '')
+    .replace(/\s*\(\d{2}[-/]\d{2}[-/]\d{4}\)\s*$/i, '')
+    .trim();
+}
+
 export function MedicalRecordsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const doctorFilterRef = useRef<HTMLDivElement>(null);
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'DOCTOR' | 'MY_DOCS' | 'LABS'>('ALL');
+  const [selectedDoctorFilter, setSelectedDoctorFilter] = useState<string>('ALL');
+  const [doctorFilterOpen, setDoctorFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [shareSummaryModalOpen, setShareSummaryModalOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<{ id: number; title: string; url: string; isPdf: boolean } | null>(null);
+  const [loadingViewId, setLoadingViewId] = useState<number | null>(null);
+
+  // Close doctor filter dropdown on outside click
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (doctorFilterRef.current && !doctorFilterRef.current.contains(e.target as Node)) {
+        setDoctorFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   // Upload Form State
   const [formTitle, setFormTitle] = useState('');
@@ -142,7 +169,7 @@ export function MedicalRecordsPage() {
       await clinicalDocumentsApi.uploadDocument({
         patient_id: user?.id!,
         doctor_id: docIdNum,
-        title: `30-Day Clinical Health & Seizure Summary (${dateStr})`,
+        title: '30-Day Clinical Health & Seizure Summary',
         document_type: 'HEALTH_SUMMARY',
         notes: summaryCustomNotes.trim() || 'Automatically compiled from active EpiCare telemetry and seizure logs.',
         file: reportFile,
@@ -160,7 +187,33 @@ export function MedicalRecordsPage() {
     }
   };
 
-  // 3. Download Document Blob
+  // 3. View Document Blob in Lightbox Modal
+  const handleViewDoc = async (doc: ClinicalDocument) => {
+    setLoadingViewId(doc.id);
+    try {
+      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id);
+      const isPdf =
+        doc.file_name?.toLowerCase().endsWith('.pdf') ||
+        blob.type.includes('pdf') ||
+        doc.document_type === 'HEALTH_SUMMARY' ||
+        doc.document_type === 'CONSULTATION_NOTE';
+      const url = window.URL.createObjectURL(blob);
+      setViewingDoc({ id: doc.id, title: doc.title, url, isPdf });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to open document preview.');
+    } finally {
+      setLoadingViewId(null);
+    }
+  };
+
+  const closeViewerModal = () => {
+    if (viewingDoc?.url) {
+      window.URL.revokeObjectURL(viewingDoc.url);
+    }
+    setViewingDoc(null);
+  };
+
+  // 4. Download Document Blob
   const handleDownloadDoc = async (doc: ClinicalDocument) => {
     setDownloadingId(doc.id);
     try {
@@ -247,6 +300,11 @@ export function MedicalRecordsPage() {
 
   // Filter & Search
   const filteredDocuments = documents.filter((doc) => {
+    // Doctor Filter match
+    if (selectedDoctorFilter !== 'ALL') {
+      if (doc.doctor_id !== Number(selectedDoctorFilter)) return false;
+    }
+
     // Search match
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -397,7 +455,7 @@ export function MedicalRecordsPage() {
         </div>
       )}
 
-      {/* ── Filter Tabs & Search Controls ── */}
+      {/* ── Filter Tabs, Doctor Selection & Search Controls ── */}
       <div className="records-controls-row">
         <div className="clinical-docs-tabs" style={{ margin: 0 }}>
           <button
@@ -426,15 +484,94 @@ export function MedicalRecordsPage() {
           </button>
         </div>
 
-        <div className="records-search-wrapper">
-          <Search size={16} className="records-search-icon" />
-          <input
-            type="text"
-            className="records-search-input"
-            placeholder="Search records by title, doctor, notes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+        <div className="records-filter-controls">
+          {/* Custom EpiCare Doctor Filter Dropdown */}
+          {activeDoctors.length > 0 && (
+            <div className="records-doctor-filter-wrapper" ref={doctorFilterRef}>
+              <button
+                type="button"
+                className={`records-doctor-filter-trigger ${doctorFilterOpen ? 'open' : ''}`}
+                onClick={() => setDoctorFilterOpen(!doctorFilterOpen)}
+                aria-haspopup="listbox"
+                aria-expanded={doctorFilterOpen}
+              >
+                <div className="records-doctor-filter-trigger-content">
+                  <UserCheck size={15} className="records-doctor-filter-icon" />
+                  <span>
+                    {selectedDoctorFilter === 'ALL'
+                      ? `All Care Specialists (${activeDoctors.length})`
+                      : (() => {
+                          const matched = activeDoctors.find((d) => String(d.doctor.id) === selectedDoctorFilter);
+                          return matched ? formatDoctorName(matched.doctor.full_name) : 'Selected Doctor';
+                        })()}
+                  </span>
+                </div>
+                <motion.div animate={{ rotate: doctorFilterOpen ? 180 : 0 }} transition={{ duration: 0.2 }}>
+                  <ChevronDown size={15} style={{ color: '#2d5a3f' }} />
+                </motion.div>
+              </button>
+
+              <AnimatePresence>
+                {doctorFilterOpen && (
+                  <motion.div
+                    className="records-doctor-dropdown-menu"
+                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ duration: 0.15 }}
+                  >
+                    <button
+                      type="button"
+                      className={`records-doctor-dropdown-item ${selectedDoctorFilter === 'ALL' ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedDoctorFilter('ALL');
+                        setDoctorFilterOpen(false);
+                      }}
+                    >
+                      <span>All Care Specialists ({activeDoctors.length})</span>
+                      {selectedDoctorFilter === 'ALL' && <CheckCircle2 size={14} />}
+                    </button>
+
+                    {activeDoctors.map((doc) => {
+                      const isSelected = selectedDoctorFilter === String(doc.doctor.id);
+                      return (
+                        <button
+                          key={doc.doctor.id}
+                          type="button"
+                          className={`records-doctor-dropdown-item ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            setSelectedDoctorFilter(String(doc.doctor.id));
+                            setDoctorFilterOpen(false);
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: isSelected ? 700 : 600 }}>
+                              {formatDoctorName(doc.doctor.full_name)}
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: '#6b7c72' }}>
+                              {doc.specialty || 'Neurology'} · {doc.hospital_affiliation || 'Clinical Partner'}
+                            </div>
+                          </div>
+                          {isSelected && <CheckCircle2 size={14} style={{ flexShrink: 0 }} />}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
+          <div className="records-search-wrapper">
+            <Search size={16} className="records-search-icon" />
+            <input
+              type="text"
+              className="records-search-input"
+              placeholder="Search records by title, notes..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
@@ -459,8 +596,8 @@ export function MedicalRecordsPage() {
             No medical records found
           </h3>
           <p style={{ margin: '6px 0 0 0', fontSize: '0.84rem', color: '#6b7c72', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
-            {searchQuery
-              ? `No records match "${searchQuery}". Try clearing the search filter.`
+            {searchQuery || selectedDoctorFilter !== 'ALL'
+              ? 'No records match the current filters. Try changing or clearing your selections.'
               : 'Export your 30-day clinical report above or upload external MRI and lab results to build your medical history.'}
           </p>
         </div>
@@ -473,8 +610,8 @@ export function MedicalRecordsPage() {
                   <FileText size={22} />
                 </div>
                 <div className="clinical-doc-details">
-                  <h4 className="clinical-doc-name" title={doc.title}>
-                    {doc.title}
+                  <h4 className="clinical-doc-name" title={getDisplayTitle(doc.title)}>
+                    {getDisplayTitle(doc.title)}
                   </h4>
                   <div className="clinical-doc-meta">
                     <span className={`clinical-doc-badge ${getBadgeClass(doc.document_type)}`}>
@@ -493,7 +630,7 @@ export function MedicalRecordsPage() {
                     </span>
                     <span>•</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                      <Clock size={12} /> {new Date(doc.created_at).toLocaleDateString()} at{' '}
+                      <Clock size={12} /> {new Date(doc.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} at{' '}
                       {new Date(doc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     <span>•</span>
@@ -507,8 +644,18 @@ export function MedicalRecordsPage() {
                 </div>
               </div>
 
-              {/* Actions */}
+              {/* Actions: View PDF & Download */}
               <div className="clinical-doc-actions">
+                <button
+                  className="clinical-doc-btn secondary"
+                  onClick={() => handleViewDoc(doc)}
+                  disabled={loadingViewId === doc.id}
+                  title="View PDF preview"
+                >
+                  {loadingViewId === doc.id ? <Loader2 size={14} className="animate-spin" /> : <Eye size={14} />}
+                  <span>{loadingViewId === doc.id ? 'Loading...' : 'View PDF'}</span>
+                </button>
+
                 <button
                   className="clinical-doc-btn primary"
                   onClick={() => handleDownloadDoc(doc)}
@@ -516,13 +663,75 @@ export function MedicalRecordsPage() {
                   title="Download document file"
                 >
                   <Download size={14} />
-                  <span>{downloadingId === doc.id ? 'Fetching...' : 'Download PDF'}</span>
+                  <span>{downloadingId === doc.id ? 'Fetching...' : 'Download'}</span>
                 </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      {/* ── Document Lightbox Preview Modal ── */}
+      <AnimatePresence>
+        {viewingDoc && (
+          <div className="clinical-doc-modal-overlay" onClick={closeViewerModal}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="doc-preview-modal-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="doc-preview-modal-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                  <FileText size={20} style={{ color: '#2d5a3f', flexShrink: 0 }} />
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#1e3d2b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {viewingDoc.title}
+                  </h3>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <a
+                    href={viewingDoc.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="clinical-doc-btn secondary"
+                    style={{ textDecoration: 'none', padding: '6px 12px', fontSize: '0.78rem' }}
+                    title="Open in new browser tab"
+                  >
+                    <ExternalLink size={13} />
+                    <span>Open in New Tab</span>
+                  </a>
+
+                  <button
+                    className="clinical-doc-close-btn"
+                    onClick={closeViewerModal}
+                    title="Close preview"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="doc-preview-modal-body">
+                {viewingDoc.isPdf ? (
+                  <iframe
+                    src={viewingDoc.url}
+                    title={viewingDoc.title}
+                    className="doc-preview-iframe"
+                  />
+                ) : (
+                  <img
+                    src={viewingDoc.url}
+                    alt={viewingDoc.title}
+                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* ── Share 30-Day Health Summary Modal ── */}
       <AnimatePresence>
