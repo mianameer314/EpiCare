@@ -96,7 +96,7 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
             import base64
             from fastapi import HTTPException
             from app.services.storage.service import get_storage_service
-            from app.services.storage.validator import validate_magic_bytes, sanitize_filename
+            from app.services.storage.validator import validate_doctor_bytes
 
             try:
                 raw_b64 = data.certificate_base64
@@ -106,11 +106,10 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
             except Exception:
                 raise HTTPException(status_code=400, detail="Invalid base64 certificate data.")
 
-            cert_filename = sanitize_filename(data.certificate_name or "doctor-license.pdf")
-            cert_mime = validate_magic_bytes(cert_bytes, cert_filename, ["application/pdf", "image/jpeg", "image/png", "image/webp"])
+            clean_bytes, cert_filename, cert_mime = validate_doctor_bytes(cert_bytes, data.certificate_name or "doctor-license.pdf")
             storage = get_storage_service()
-            cert_path = storage.save_doctor_file(cert_bytes, cert_filename)
-            cert_size = len(cert_bytes)
+            cert_path = storage.save_doctor_file(clean_bytes, cert_filename)
+            cert_size = len(clean_bytes)
             storage.clear_pending()
 
     otp_plain = _generate_otp()

@@ -177,6 +177,36 @@ async def validate_doctor_upload(file: UploadFile, *, photo: bool = False) -> tu
         return data, filename, detected_mime
 
 
+def validate_doctor_bytes(data: bytes, original_filename: str) -> tuple[bytes, str, str]:
+    """Validate doctor certificate raw bytes (from base64 registration)."""
+    filename = sanitize_filename(original_filename or "doctor-license.pdf")
+    ext = get_extension(filename)
+    if ext in BLOCKED_EXTENSIONS or (ext and ext not in ALLOWED_DOCTOR_DOCUMENT_EXTENSIONS):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only PDF, JPG, JPEG, PNG, and WEBP files are allowed.",
+        )
+    if len(data) > MAX_DOCTOR_DOCUMENT_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds the 10 MB limit.",
+        )
+    kind = filetype.guess(data)
+    detected_mime = kind.mime if kind else None
+    if not detected_mime and data.startswith(b"%PDF-"):
+        detected_mime = "application/pdf"
+    if not detected_mime or detected_mime not in ALLOWED_DOC_MIMES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid document signature. Only valid PDF and image documents are permitted.",
+        )
+    if detected_mime.startswith("image/"):
+        img_fmt = "PNG" if ext == ".png" else ("WEBP" if ext == ".webp" else "JPEG")
+        clean_bytes, clean_mime = sanitize_and_reencode_image(data, output_format=img_fmt)
+        return clean_bytes, filename, clean_mime
+    return data, filename, detected_mime
+
+
 async def validate_eeg_upload(file: UploadFile) -> bytes:
     """
     Validate an EEG upload (.edf/.csv) with streaming size limit and EDF header inspection (Findings 10, 11).
