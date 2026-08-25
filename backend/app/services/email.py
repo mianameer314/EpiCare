@@ -202,11 +202,25 @@ async def send_email(to_email: str, subject: str, html_content: str) -> None:
         logger.warning(f"No email transport configured or all failed. Suppressed email to {to_email}")
 
 
+def _get_frontend_base_url() -> str:
+    """Safely resolve the frontend URL for outbound email action links."""
+    if hasattr(settings, "VITE_FRONTEND_URL") and settings.VITE_FRONTEND_URL:
+        return settings.VITE_FRONTEND_URL.rstrip("/")
+    if hasattr(settings, "FRONTEND_URL") and getattr(settings, "FRONTEND_URL", None):
+        return getattr(settings, "FRONTEND_URL").rstrip("/")
+    if settings.CORS_ORIGINS:
+        origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+        if origins:
+            return origins[0].rstrip("/")
+    return "http://localhost:5173"
+
+
 async def send_doctor_approval_email(email: EmailStr, doctor_name: str, pmdc_number: str) -> None:
     """Send PMDC verification approval email to the doctor."""
     logger.info(f"send_doctor_approval_email called for {email} (PMDC: {pmdc_number})")
     sent = False
-    login_url = f"{settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else 'http://localhost:5173'}/auth"
+    frontend_base = _get_frontend_base_url()
+    login_url = f"{frontend_base}/auth?mode=login"
     subject = "✓ EpiCare: Your Doctor Profile has been Verified & Approved"
 
     context = {
