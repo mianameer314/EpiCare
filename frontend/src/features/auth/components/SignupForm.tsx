@@ -167,9 +167,13 @@ export function SignupForm({ onToggleMode }: SignupFormProps) {
     }
 
     if (formData.role === 'DOCTOR') {
-      if (!formData.pmdc_number?.trim()) {
+      const pmdcTrimmed = formData.pmdc_number?.trim() || '';
+      if (!pmdcTrimmed) {
         errors.pmdc_number = 'PMDC registration number is required for doctors';
+      } else if (!/^(?:PMDC-|PMC-)?(?:\d{3,8}(?:-\d{1,3})?-[A-Za-z0-9]{1,5}|\d{4,8}|[A-Za-z]{2,4}-\d{3,8}(?:-[A-Za-z0-9]{1,5})?)$/i.test(pmdcTrimmed)) {
+        errors.pmdc_number = 'Invalid PMDC format. Valid examples: 12345-P, 123456-M, 12345-01-D, 5287-AJK';
       }
+
       if (!certificateBase64) {
         errors.certificate = 'PMDC License document or Doctor ID card is required';
         setCertificateError('PMDC License document or Doctor ID card is required for verification.');

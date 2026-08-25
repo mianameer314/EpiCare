@@ -66,9 +66,19 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
             await db.delete(existing_phone)
             await db.commit()
 
-    if data.role == UserRole.DOCTOR and not data.pmdc_number:
+    if data.role == UserRole.DOCTOR:
         from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="PMDC number is required for doctors")
+        if not data.pmdc_number or not data.pmdc_number.strip():
+            raise HTTPException(status_code=400, detail="PMDC number is required for doctors")
+        
+        import re
+        pmdc_clean = data.pmdc_number.strip()
+        pmdc_pattern = r"^(?:PMDC-|PMC-)?(?:\d{3,8}(?:-\d{1,3})?-[A-Za-z0-9]{1,5}|\d{4,8}|[A-Za-z]{2,4}-\d{3,8}(?:-[A-Za-z0-9]{1,5})?)$"
+        if not re.match(pmdc_pattern, pmdc_clean, re.IGNORECASE):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid PMDC number format. Must match standard medical license format (e.g., 12345-P, 123456-M, 12345-01-D)."
+            )
 
     # 2. Check Doctor PMDC in main profiles and handle certificate
     cert_path = None
@@ -78,7 +88,7 @@ async def register_user(db: AsyncSession, data: UserRegister, background_tasks: 
 
     if data.role == UserRole.DOCTOR:
         from app.models.doctor_profile import DoctorProfile
-        res = await db.execute(select(DoctorProfile).where(DoctorProfile.pmdc_number == data.pmdc_number))
+        res = await db.execute(select(DoctorProfile).where(DoctorProfile.pmdc_number == data.pmdc_number.strip()))
         if res.scalar_one_or_none():
             raise conflict_error("PMDC_ALREADY_REGISTERED", "A doctor with this PMDC number already exists.")
 
