@@ -463,3 +463,76 @@
 .spin-icon {
   animation: spin 1s linear infinite;
 }
+
+/* ── History & Audit Trail Switch Experience ── */
+.insights-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.history-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--color-text-main);
+  border: 1px solid rgba(45, 90, 63, 0.22);
+  box-shadow: -3px -3px 8px rgba(255, 255, 255, 0.9), 3px 3px 8px rgba(175, 188, 180, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.history-toggle-btn:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+.history-toggle-btn.active {
+  background: linear-gradient(135deg, #1e402c 0%, #2d5a3f 100%);
+  color: #ffffff;
+  border-color: #1e402c;
+  box-shadow: 0 4px 12px rgba(45, 90, 63, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+.history-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(45, 90, 63, 0.12);
+  color: var(--color-primary);
+  transition: all 0.2s ease;
+}
+
+.history-toggle-btn.active .history-count-pill {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.history-total-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-primary-50);
+  color: var(--color-primary);
+  border: 1px solid rgba(45, 90, 63, 0.15);
+}
+
+.history-audit-trail-section {
+  scroll-margin-top: 20px;
+}
