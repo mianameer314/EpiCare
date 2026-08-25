@@ -157,16 +157,24 @@ export function ClinicalDocumentsHub({
     });
   };
 
+  const blobCacheRef = useRef<Record<number, string>>({});
+
   const handleViewDoc = async (doc: ClinicalDocument) => {
+    const isPdf =
+      doc.file_name?.toLowerCase().endsWith('.pdf') ||
+      doc.document_type === 'HEALTH_SUMMARY' ||
+      doc.document_type === 'CONSULTATION_NOTE';
+
+    if (blobCacheRef.current[doc.id]) {
+      setViewingDoc({ id: doc.id, title: doc.title, url: blobCacheRef.current[doc.id], isPdf });
+      return;
+    }
+
     setLoadingViewId(doc.id);
     try {
-      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id);
-      const isPdf =
-        doc.file_name?.toLowerCase().endsWith('.pdf') ||
-        blob.type.includes('pdf') ||
-        doc.document_type === 'HEALTH_SUMMARY' ||
-        doc.document_type === 'CONSULTATION_NOTE';
+      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id, true);
       const url = window.URL.createObjectURL(blob);
+      blobCacheRef.current[doc.id] = url;
       setViewingDoc({ id: doc.id, title: doc.title, url, isPdf });
     } catch (err: any) {
       toast.error('Failed to open document preview.');
@@ -176,9 +184,6 @@ export function ClinicalDocumentsHub({
   };
 
   const closeViewerModal = () => {
-    if (viewingDoc?.url) {
-      window.URL.revokeObjectURL(viewingDoc.url);
-    }
     setViewingDoc(null);
   };
 

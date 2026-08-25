@@ -187,17 +187,26 @@ export function MedicalRecordsPage() {
     }
   };
 
-  // 3. View Document Blob in Lightbox Modal
+  const blobCacheRef = useRef<Record<number, string>>({});
+
+  // 3. View Document Blob in Lightbox Modal (Ultra-Fast with In-Memory Blob Cache)
   const handleViewDoc = async (doc: ClinicalDocument) => {
+    const isPdf =
+      doc.file_name?.toLowerCase().endsWith('.pdf') ||
+      doc.document_type === 'HEALTH_SUMMARY' ||
+      doc.document_type === 'CONSULTATION_NOTE';
+
+    // Instant zero-latency open if already cached in session
+    if (blobCacheRef.current[doc.id]) {
+      setViewingDoc({ id: doc.id, title: doc.title, url: blobCacheRef.current[doc.id], isPdf });
+      return;
+    }
+
     setLoadingViewId(doc.id);
     try {
-      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id);
-      const isPdf =
-        doc.file_name?.toLowerCase().endsWith('.pdf') ||
-        blob.type.includes('pdf') ||
-        doc.document_type === 'HEALTH_SUMMARY' ||
-        doc.document_type === 'CONSULTATION_NOTE';
+      const blob = await clinicalDocumentsApi.downloadDocumentBlob(doc.id, true);
       const url = window.URL.createObjectURL(blob);
+      blobCacheRef.current[doc.id] = url;
       setViewingDoc({ id: doc.id, title: doc.title, url, isPdf });
     } catch (err: any) {
       toast.error(err?.message || 'Failed to open document preview.');
@@ -207,9 +216,6 @@ export function MedicalRecordsPage() {
   };
 
   const closeViewerModal = () => {
-    if (viewingDoc?.url) {
-      window.URL.revokeObjectURL(viewingDoc.url);
-    }
     setViewingDoc(null);
   };
 

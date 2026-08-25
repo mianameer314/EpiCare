@@ -30,8 +30,8 @@ export const clinicalDocumentsApi = {
     return apiClient.post<ClinicalDocument>('/clinical-documents/upload', formData);
   },
 
-  downloadDocumentBlob: (documentId: number) => {
-    return apiClient.getBlob(`/clinical-documents/${documentId}/download`);
+  downloadDocumentBlob: (documentId: number, inline: boolean = false) => {
+    return apiClient.getBlob(`/clinical-documents/${documentId}/download${inline ? '?inline=true' : ''}`);
   },
 
   deleteDocument: (documentId: number) => {

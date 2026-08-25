@@ -220,6 +220,7 @@ async def download_clinical_document(
     document_id: int,
     current_user: CurrentUser,
     db: DbDep,
+    inline: bool = False,
 ):
     query = select(ClinicalDocument).where(ClinicalDocument.id == document_id)
     result = await db.execute(query)
@@ -253,13 +254,15 @@ async def download_clinical_document(
     file_bytes = storage.read(doc.file_path)
     safe_name = sanitize_filename(doc.file_name or "clinical-document.pdf")
     encoded_filename = quote(safe_name)
+    disposition_type = "inline" if inline else "attachment"
 
     return StreamingResponse(
         io.BytesIO(file_bytes),
         media_type=doc.mime_type or "application/octet-stream",
         headers={
-            "Content-Disposition": f"attachment; filename=\"{safe_name}\"; filename*=UTF-8''{encoded_filename}",
+            "Content-Disposition": f"{disposition_type}; filename=\"{safe_name}\"; filename*=UTF-8''{encoded_filename}",
             "Content-Length": str(len(file_bytes)),
+            "Cache-Control": "public, max-age=3600",
         },
     )
 
