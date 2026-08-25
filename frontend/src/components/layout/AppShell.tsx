@@ -80,7 +80,12 @@ export function AppShell() {
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
-    const photoEndpoint = user?.profile_photo_path
+    const hasSharedPhoto = Boolean(
+      user?.profile_photo_available ||
+      user?.profile_photo_url ||
+      user?.profile_photo_path
+    );
+    const photoEndpoint = hasSharedPhoto
       ? '/users/me/profile-photo'
       : user?.role === 'DOCTOR'
       ? '/users/me/doctor-profile/photo'
@@ -100,7 +105,7 @@ export function AppShell() {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [user?.profile_photo_path, user?.role]);
+  }, [user?.profile_photo_available, user?.profile_photo_url, user?.profile_photo_path, user?.role]);
 
   // Close dropdown on outside click
   useEffect(() => {

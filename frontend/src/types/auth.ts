@@ -5,6 +5,8 @@ export interface User {
   full_name: string;
   profile_photo_path?: string | null;
   profile_photo_mime_type?: string | null;
+  profile_photo_available?: boolean;
+  profile_photo_url?: string | null;
   role: 'PATIENT' | 'DOCTOR' | 'CARETAKER' | 'ADMIN';
   is_active: boolean;
   is_email_verified: boolean;
