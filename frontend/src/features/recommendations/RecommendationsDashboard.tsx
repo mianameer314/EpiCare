@@ -72,27 +72,39 @@ export function RecommendationsDashboard() {
 
   return (
     <div className="insights-dashboard">
-      {/* Top Banner Stats Row */}
-      <div className="stats-row">
-        <div className="stat-card">
-          <span className="stat-label">Active Insights</span>
-          <span className="stat-value">{activeRecs ? activeRecs.length : 0}</span>
+      {/* Top Unified Horizontal Neumorphic Stats Bar */}
+      <div className="insights-unified-stats-bar">
+        <div className="stat-item">
+          <span className="stat-item-label">Active Insights</span>
+          <span className="stat-item-value active-val">{activeRecs ? activeRecs.length : 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Total Insights</span>
-          <span className="stat-value">{stats?.total_generated ?? 0}</span>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <span className="stat-item-label">Total Insights</span>
+          <span className="stat-item-value">{stats?.total_generated ?? 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Helpful Feedback</span>
-          <span className="stat-value" style={{ color: '#166534' }}>{stats?.total_helpful ?? 0}</span>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <span className="stat-item-label">Helpful Feedback</span>
+          <span className="stat-item-value helpful-val">{stats?.total_helpful ?? 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Not Helpful</span>
-          <span className="stat-value">{stats?.total_not_helpful ?? 0}</span>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <span className="stat-item-label">Not Helpful</span>
+          <span className="stat-item-value unhelpful-val">{stats?.total_not_helpful ?? 0}</span>
         </div>
-        <div className="stat-card">
-          <span className="stat-label">Insights Dismissed</span>
-          <span className="stat-value">{stats?.total_dismissed ?? 0}</span>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <span className="stat-item-label">Insights Dismissed</span>
+          <span className="stat-item-value dismissed-val">{stats?.total_dismissed ?? 0}</span>
         </div>
       </div>
 

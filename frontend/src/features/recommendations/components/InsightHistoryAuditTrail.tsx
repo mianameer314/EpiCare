@@ -239,12 +239,18 @@ export function InsightHistoryAuditTrail({
 
           <div
             className="history-pagination-wrapper"
-            style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--space-4)' }}
+            style={{ display: 'flex', justifyContent: 'center', marginTop: 'var(--space-6)' }}
           >
             <Pagination
               currentPage={historyPage}
               totalPages={totalPages}
-              onPageChange={(p) => setHistoryPage(p)}
+              totalItems={stats?.total_generated || historyRecs.length}
+              pageSize={itemsPerPage}
+              onPageChange={(p) => {
+                setHistoryPage(p);
+                const el = document.querySelector('.history-audit-trail-section');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
               itemName="insights"
             />
           </div>
