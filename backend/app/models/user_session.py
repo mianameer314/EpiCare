@@ -31,4 +31,4 @@ class UserSession(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    user = relationship("User", backref="sessions")
+    user = relationship("User", back_populates="sessions")

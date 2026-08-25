@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.patient_profile import PatientProfile
     from app.models.doctor_profile import DoctorProfile
     from app.models.caretaker_profile import CaretakerProfile
+    from app.models.user_session import UserSession
 
 
 class User(Base):
@@ -65,4 +66,12 @@ class User(Base):
     )
     caretaker_profile: Mapped["CaretakerProfile | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    # Sessions are owned by the user. Delete loaded children through the ORM,
+    # and let the database ON DELETE CASCADE handle unloaded children.
+    sessions: Mapped[list["UserSession"]] = relationship(
+        "UserSession",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
