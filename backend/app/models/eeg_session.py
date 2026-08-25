@@ -1,10 +1,10 @@
-﻿"""
+"""
 EEG session model — every uploaded recording with its lifecycle status.
 """
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,8 +32,15 @@ class EegSession(TimestampMixin, Base):
     )
     validation_result: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_shared_with_patient: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", index=True, nullable=False
+    )
+    uploaded_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
-    user: Mapped["User"] = relationship()
+    user: Mapped["User"] = relationship("User", foreign_keys=[user_id])
+    uploaded_by: Mapped["User | None"] = relationship("User", foreign_keys=[uploaded_by_user_id])
     prediction: Mapped["Prediction | None"] = relationship(
         back_populates="session", uselist=False
     )

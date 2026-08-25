@@ -32,6 +32,7 @@ from app.api.v1 import (
     seizures,
     rag,
     recommendations,
+    clinical_documents,
 )
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -252,6 +253,7 @@ app.include_router(lifestyle.router, prefix=api_prefix)
 app.include_router(dashboard.router, prefix=api_prefix)
 app.include_router(seizures.router, prefix=api_prefix)
 app.include_router(recommendations.router, prefix=api_prefix)
+app.include_router(clinical_documents.router, prefix=api_prefix)
 
 
 from sqlalchemy import text

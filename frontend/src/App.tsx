@@ -18,6 +18,7 @@ import { ErrorBoundary } from './components/errors/ErrorBoundary';
 import { UnsavedChangesProvider } from './providers/UnsavedChangesProvider';
 import { ToastProvider } from './providers/ToastProvider';
 import { RecommendationsDashboard } from './features/recommendations/RecommendationsDashboard';
+import { MedicalRecordsPage } from './features/records/MedicalRecordsPage';
 import { useAuth } from './hooks/useAuth';
 
 /* ────────────────────────────────────────────────────
@@ -61,6 +62,14 @@ function App() {
             <Route path="/dashboard" element={<RoleBasedDashboard />} />
 
             {/* Patient Clinical Modules (Restricted to PATIENT) */}
+            <Route
+              path="/records"
+              element={
+                <ProtectedRoute allowedRoles={['PATIENT']}>
+                  <MedicalRecordsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/eeg"
               element={

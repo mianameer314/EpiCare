@@ -1,4 +1,4 @@
-﻿"""
+"""
 Global exception handling — sanitized error responses with trace_id.
 
 All unhandled exceptions are caught, logged as structured JSON (with stack
@@ -129,9 +129,20 @@ def error_response(
     )
 
 
-def not_found_error(entity: str) -> StarletteHTTPException:
+def not_found_error(entity: str = "Resource", message: str | None = None) -> StarletteHTTPException:
     """404 with a stable code for missing resources."""
-    return error_response(code="NOT_FOUND", message=f"{entity} not found", status_code=404)
+    msg = message or f"{entity} not found"
+    return error_response(code="NOT_FOUND", message=msg, status_code=404)
+
+
+def forbidden_error(message: str = "Access denied") -> StarletteHTTPException:
+    """403 for unauthorized resource access."""
+    return error_response(code="FORBIDDEN", message=message, status_code=403)
+
+
+def bad_request_error(code: str = "BAD_REQUEST", message: str = "Invalid request") -> StarletteHTTPException:
+    """400 for invalid inputs or bad state."""
+    return error_response(code=code, message=message, status_code=400)
 
 
 def conflict_error(code: str, message: str) -> StarletteHTTPException:

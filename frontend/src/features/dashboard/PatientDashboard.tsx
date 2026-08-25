@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, type Variants } from 'framer-motion';
 import { dashboardApi } from '../../api/dashboard';
@@ -25,11 +24,8 @@ import {
   HeartHandshake,
   Lightbulb,
   FileText,
-  Download,
-  Loader2,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useToast } from '../../providers/ToastProvider';
 import { NotificationPermissionBanner } from '../../components/shared/NotificationPermissionBanner';
 import { RecommendationCard } from '../recommendations/components/RecommendationCard';
 import './PatientDashboard.css';
@@ -59,6 +55,13 @@ const cardVariant: Variants = {
 
 /* ── Quick Actions Data ── */
 const quickActions = [
+  {
+    to: '/records',
+    icon: <FileText size={18} />,
+    label: 'Medical Records',
+    color: '#166534',
+    bg: 'rgba(22, 101, 52, 0.08)',
+  },
   {
     to: '/eeg',
     icon: <BrainCircuit size={18} />,
@@ -105,9 +108,7 @@ const quickActions = [
 
 export function PatientDashboard() {
   const { user } = useAuth();
-  const toast = useToast();
   const navigate = useNavigate();
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ['dashboard', 'stats'],
@@ -129,27 +130,6 @@ export function PatientDashboard() {
       }
     },
   });
-
-  const handleExportPdf = async () => {
-    try {
-      setIsExportingPdf(true);
-      toast.info('Generating comprehensive clinical PDF dossier...');
-      const blob = await dashboardApi.exportPdf();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `EpiCare_Clinical_Report_${new Date().toISOString().slice(0, 10)}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success('Clinical report downloaded successfully!');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to generate clinical PDF report.');
-    } finally {
-      setIsExportingPdf(false);
-    }
-  };
 
   const getTimeGreeting = () => {
     const hour = new Date().getHours();
@@ -211,26 +191,6 @@ export function PatientDashboard() {
                   ? `${stats.medication_streak}-day med streak` 
                   : 'Care plan active'}
             </span>
-            <button
-              className="dashboard-export-pdf-btn"
-              onClick={handleExportPdf}
-              disabled={isExportingPdf || statsLoading}
-              aria-label="Download Comprehensive Clinical Report PDF"
-              title="Download structured neurological report for doctor appointment"
-            >
-              {isExportingPdf ? (
-                <>
-                  <Loader2 size={13} className="spin-animate" />
-                  <span>Generating PDF...</span>
-                </>
-              ) : (
-                <>
-                  <FileText size={13} />
-                  <span>Export Clinical PDF</span>
-                  <Download size={12} style={{ opacity: 0.8 }} />
-                </>
-              )}
-            </button>
           </div>
         </div>
         <aside className="dashboard-care-pulse" aria-label="Care pulse summary">
@@ -403,8 +363,6 @@ export function PatientDashboard() {
           <SeizureChart logs={seizureLogs || []} />
         </motion.div>
       </motion.div>
-
-
 
       {/* ── Quick Actions — Full-Width Horizontal Row at Bottom ── */}
       <motion.div

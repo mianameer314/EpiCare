@@ -27,7 +27,9 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Pagination } from '../../components/ui/Pagination';
 import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../providers/ToastProvider';
 import { NotificationPermissionBanner } from '../../components/shared/NotificationPermissionBanner';
+import { ClinicalDocumentsHub } from './components/ClinicalDocumentsHub';
 import './DoctorWorkspace.css';
 
 /* ────────────────────────────────────────────────────
@@ -38,6 +40,7 @@ const PATIENTS_PER_PAGE = 6;
 
 export function DoctorWorkspace() {
   const { user } = useAuth();
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
   const [cohortPage, setCohortPage] = useState<number>(1);
@@ -123,6 +126,18 @@ export function DoctorWorkspace() {
       });
     },
     onError: (err: any) => setPrescribeError(err.message || 'Failed to register prescription.'),
+  });
+
+  const visibilityMutation = useMutation({
+    mutationFn: ({ sessionId, isShared }: { sessionId: number; isShared: boolean }) =>
+      eegApi.updateVisibility(sessionId, isShared),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['doctor', 'patient-eegs', targetPatientUserId] });
+      toast.success(variables.isShared ? 'EEG recording is now shared with patient.' : 'EEG recording kept in private clinical review.');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.detail || 'Failed to update visibility.');
+    },
   });
 
   const handlePrescribeSubmit = (e: React.FormEvent) => {
@@ -455,17 +470,78 @@ export function DoctorWorkspace() {
                           </div>
                         </div>
 
-                        <button
-                          className="btn btn-outline btn-sm"
-                          onClick={() => setSelectedSessionId(session.id)}
-                        >
-                          View ML Spectrogram & Probabilities
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          {session.is_shared_with_patient !== false ? (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                background: '#f0fdf4',
+                                color: '#166534',
+                                border: '1px solid #bbf7d0',
+                              }}
+                            >
+                              ● Shared with Patient
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                background: '#fffbeb',
+                                color: '#b45309',
+                                border: '1px solid #fde68a',
+                              }}
+                            >
+                              🔒 Doctor Review Only
+                            </span>
+                          )}
+
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            style={{ fontSize: '11px', padding: '4px 8px', height: 'auto', border: '1px solid var(--color-border-subtle)' }}
+                            onClick={() =>
+                              visibilityMutation.mutate({
+                                sessionId: session.id,
+                                isShared: !(session.is_shared_with_patient !== false),
+                              })
+                            }
+                            disabled={visibilityMutation.isPending}
+                            title="Toggle whether the patient can see this recording and AI spectrogram"
+                          >
+                            {session.is_shared_with_patient !== false ? 'Make Private' : 'Share with Patient'}
+                          </button>
+
+                          <button
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setSelectedSessionId(session.id)}
+                          >
+                            View ML Spectrogram & Probabilities
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+
+              {/* Mutual Clinical Document Hub */}
+              <ClinicalDocumentsHub
+                patientId={targetPatientUserId!}
+                patientName={activePatient.patient?.full_name || 'Patient'}
+                isDoctorView={true}
+                doctorId={user?.id}
+              />
             </>
           ) : (
             <div className="glass-card" style={{ padding: 'var(--space-12)', textAlign: 'center', color: 'var(--color-text-muted)' }}>

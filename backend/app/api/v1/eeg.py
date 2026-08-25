@@ -39,12 +39,16 @@ router = APIRouter(prefix="/eeg")
 )
 async def upload_eeg(
     target_user_id: TargetPatientIdForDiagnosticUpload,
+    current_user: CurrentUser,
     db: DbDep,
     file: UploadFile = File(...),
     metadata: str | None = Form(None),
+    is_shared_with_patient: bool = Form(True),
 ):
     """Upload an EEG file (EDF/CSV) and create an analysis session."""
-    return await session_service.create_upload_session(db, target_user_id, file)
+    return await session_service.create_upload_session(
+        db, target_user_id, file, uploaded_by_user_id=current_user.id, is_shared_with_patient=is_shared_with_patient
+    )
 
 
 from datetime import date, datetime, time
@@ -52,7 +56,15 @@ from app.api.pagination import PaginationParams, get_pagination_params, get_tota
 from app.schemas.common import PaginatedResponse
 from app.models.eeg_session import EegSession
 from app.models.prediction import Prediction
-from sqlalchemy import select
+from app.models.enums import UserRole
+from app.core.exceptions import forbidden_error
+from pydantic import BaseModel
+from sqlalchemy import select, or_
+
+
+class EegVisibilityUpdate(BaseModel):
+    is_shared_with_patient: bool
+
 
 @router.get(
     "/sessions",
@@ -66,6 +78,7 @@ from sqlalchemy import select
 )
 async def list_eeg_sessions(
     target_user_id: TargetPatientIdForRead,
+    current_user: CurrentUser,
     db: DbDep,
     params: PaginationParams = Depends(get_pagination_params),
     start_date: date | None = None,
@@ -75,6 +88,15 @@ async def list_eeg_sessions(
     """Paginated list of the current user's EEG sessions."""
     query = select(EegSession).where(EegSession.user_id == target_user_id)
     
+    # If requester is a patient or caretaker, filter to only shared sessions
+    if current_user.role in (UserRole.PATIENT, UserRole.CARETAKER):
+        query = query.where(
+            or_(
+                EegSession.is_shared_with_patient == True,
+                EegSession.uploaded_by_user_id == current_user.id,
+            )
+        )
+
     if start_date:
         query = query.where(EegSession.created_at >= datetime.combine(start_date, time.min))
     if end_date:
@@ -94,6 +116,34 @@ async def list_eeg_sessions(
     items = result.scalars().all()
     
     return create_paginated_response(items, total, params.skip, params.limit)
+
+
+@router.patch(
+    "/sessions/{session_id}/visibility",
+    tags=['👨\u200d⚕️ Doctor - Diagnostics'],
+    response_model=EegSessionOut,
+    summary="Toggle EEG patient visibility",
+    description="Allow a physician or administrator to toggle whether an EEG session is visible to the patient.",
+)
+async def update_eeg_visibility(
+    session_id: int,
+    body: EegVisibilityUpdate,
+    current_user: CurrentUser,
+    db: DbDep,
+):
+    if current_user.role not in (UserRole.DOCTOR, UserRole.ADMIN):
+        raise forbidden_error("Only physicians and administrators can adjust diagnostic visibility.")
+
+    query = select(EegSession).where(EegSession.id == session_id)
+    result = await db.execute(query)
+    session = result.scalar_one_or_none()
+    if not session:
+        raise not_found_error("SESSION_NOT_FOUND", "EEG session not found.")
+
+    session.is_shared_with_patient = body.is_shared_with_patient
+    await db.commit()
+    await db.refresh(session)
+    return session
 
 
 @router.get(

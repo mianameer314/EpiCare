@@ -68,6 +68,8 @@ class EegSessionOut(StrictModel):
     status: StrictStatus
     validation_result: EegValidationResult | None = None
     error_message: str | None = None
+    is_shared_with_patient: bool = True
+    uploaded_by_user_id: int | None = None
     created_at: StrictDatetime
     updated_at: StrictDatetime
 

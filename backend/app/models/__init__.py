@@ -23,6 +23,7 @@ from app.models.audit_log import AuditLog
 from app.models.seizure import ManualSeizureLog
 from app.models.pending_registration import PendingRegistration
 from app.models.user_session import UserSession
+from app.models.clinical_document import ClinicalDocument
 
 __all__ = [
     "User",
@@ -55,4 +56,5 @@ __all__ = [
     "ManualSeizureLog",
     "PendingRegistration",
     "UserSession",
+    "ClinicalDocument",
 ]

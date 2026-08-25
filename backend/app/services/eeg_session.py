@@ -200,6 +200,8 @@ async def create_upload_session(
     user: User | int,
     file: UploadFile,
     storage: StorageService | None = None,
+    uploaded_by_user_id: int | None = None,
+    is_shared_with_patient: bool = True,
 ) -> EegSession:
     """
     Validate + persist an uploaded EEG file and create a session row.
@@ -230,6 +232,8 @@ async def create_upload_session(
         file_size_bytes=len(data),
         file_hash=file_hash,
         status=EegSessionStatus.UPLOADED.value,
+        uploaded_by_user_id=uploaded_by_user_id or user_id,
+        is_shared_with_patient=is_shared_with_patient,
     )
     db.add(session)
     try:

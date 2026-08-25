@@ -27,6 +27,7 @@ export function EEGUploadZone({ onUploadSuccess, patientUserId }: EEGUploadZoneP
   const [uploadProgress, setUploadProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState('');
   const [successSession, setSuccessSession] = useState<EegSession | null>(null);
+  const [isSharedWithPatient, setIsSharedWithPatient] = useState(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toast = useToast();
 
@@ -92,7 +93,9 @@ export function EEGUploadZone({ onUploadSuccess, patientUserId }: EEGUploadZoneP
       const session = await eegApi.uploadEEG(
         selectedFile,
         undefined,
-        patientUserId ? { patient_user_id: patientUserId } : undefined
+        patientUserId
+          ? { patient_user_id: patientUserId, is_shared_with_patient: isSharedWithPatient }
+          : undefined
       );
       clearInterval(interval);
       setUploadProgress(100);
@@ -240,6 +243,34 @@ export function EEGUploadZone({ onUploadSuccess, patientUserId }: EEGUploadZoneP
                 </div>
               </div>
             </div>
+
+            {patientUserId && (
+              <div
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  background: '#f8faf9',
+                  border: '1px solid rgba(45, 90, 63, 0.15)',
+                  fontSize: '12.5px',
+                  color: '#2d5a3f',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  id="share_eeg_checkbox"
+                  checked={isSharedWithPatient}
+                  onChange={(e) => setIsSharedWithPatient(e.target.checked)}
+                  style={{ cursor: 'pointer', accentColor: '#2d5a3f', width: '15px', height: '15px' }}
+                />
+                <label htmlFor="share_eeg_checkbox" style={{ cursor: 'pointer', fontWeight: 600 }}>
+                  Share recording & ML analysis with patient immediately (uncheck to keep for doctor review first)
+                </label>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
               <button

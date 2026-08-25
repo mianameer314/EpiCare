@@ -73,6 +73,14 @@ class StorageService:
         self._pending.append(key)
         return key
 
+    def save_clinical_document(self, data: bytes, filename: str) -> str:
+        """Save a clinical document exchanged between doctor and patient."""
+        clean_name = sanitize_filename(filename or "document.pdf")
+        key = generate_storage_key("clinical-documents", clean_name)
+        self.provider.save(data, key)
+        self._pending.append(key)
+        return key
+
     def read(self, key: str) -> bytes:
         return self.provider.read(key)
 

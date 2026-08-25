@@ -41,6 +41,8 @@ export interface EegSession {
   status: EegSessionStatus;
   validation_result: EegValidationResult | null;
   error_message: string | null;
+  is_shared_with_patient?: boolean;
+  uploaded_by_user_id?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -79,17 +81,25 @@ export interface PaginatedPredictions {
 }
 
 export const eegApi = {
-  uploadEEG: (file: File, metadata?: string, params?: { patient_user_id?: number }) => {
+  uploadEEG: (file: File, metadata?: string, params?: { patient_user_id?: number; is_shared_with_patient?: boolean }) => {
     const formData = new FormData();
     formData.append('file', file);
     if (metadata) {
       formData.append('metadata', metadata);
+    }
+    if (params?.is_shared_with_patient !== undefined) {
+      formData.append('is_shared_with_patient', String(params.is_shared_with_patient));
     }
     const sp = new URLSearchParams();
     if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.post<EegSession>(`/eeg/upload${qs ? `?${qs}` : ''}`, formData);
   },
+
+  updateVisibility: (sessionId: number, isSharedWithPatient: boolean) =>
+    apiClient.patch<EegSession>(`/eeg/sessions/${sessionId}/visibility`, {
+      is_shared_with_patient: isSharedWithPatient,
+    }),
 
   listSessions: (params?: { skip?: number; limit?: number; status?: string; start_date?: string; end_date?: string; patient_user_id?: number }) => {
     const searchParams = new URLSearchParams();
