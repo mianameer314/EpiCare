@@ -28,12 +28,13 @@ RUN addgroup --system appgroup && adduser --system appuser --ingroup appgroup
 RUN chown -R appuser:appgroup /app
 USER appuser
 
-# Healthcheck (Finding 6: uses livez liveness probe)
+# Healthcheck (Adaptive to Railway's $PORT)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD curl -fsS http://localhost:8000/livez || exit 1
+    CMD curl -fsS http://localhost:${PORT:-8000}/livez || exit 1
 
 # Expose port
 EXPOSE 8000
 
 # Start command (Finding 16: web process decoupled from migration job)
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+
