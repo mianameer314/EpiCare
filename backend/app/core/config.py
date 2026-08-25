@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     JWT_REFRESH_EXPIRY_DAYS: int = 7
     JWT_ISSUER: str = "epicare-api"
     JWT_AUDIENCE: str = "epicare-client"
+    COOKIE_SAMESITE: str = "lax"  # Set to "none" for cross-origin deployments (e.g. Vercel frontend + Render backend)
+    COOKIE_SECURE: bool | None = None
+    COOKIE_DOMAIN: str | None = None
 
     # ==========================================================
     # Proxy / Network Security

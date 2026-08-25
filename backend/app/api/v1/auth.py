@@ -105,12 +105,20 @@ async def login(data: LoginRequest, db: DbDep, request: Request, response: Respo
     )
 
     # Set secure HttpOnly cookie for web clients
+    cookie_samesite = settings.COOKIE_SAMESITE.lower()
+    cookie_secure = (
+        settings.COOKIE_SECURE
+        if settings.COOKIE_SECURE is not None
+        else (not settings.DEBUG or cookie_samesite == "none")
+    )
+
     response.set_cookie(
         key="epicare_refresh",
         value=refresh_token,
         httponly=True,
-        secure=not settings.DEBUG,
-        samesite="lax",
+        secure=cookie_secure,
+        samesite=cookie_samesite,
+        domain=settings.COOKIE_DOMAIN,
         max_age=settings.JWT_REFRESH_EXPIRY_DAYS * 86400,
         path="/api/v1/auth",
     )
@@ -284,12 +292,20 @@ async def refresh_token(request: Request, response: Response, db: DbDep):
     )
 
     # Update HttpOnly cookie with rotated token
+    cookie_samesite = settings.COOKIE_SAMESITE.lower()
+    cookie_secure = (
+        settings.COOKIE_SECURE
+        if settings.COOKIE_SECURE is not None
+        else (not settings.DEBUG or cookie_samesite == "none")
+    )
+
     response.set_cookie(
         key="epicare_refresh",
         value=new_refresh_token,
         httponly=True,
-        secure=not settings.DEBUG,
-        samesite="lax",
+        secure=cookie_secure,
+        samesite=cookie_samesite,
+        domain=settings.COOKIE_DOMAIN,
         max_age=settings.JWT_REFRESH_EXPIRY_DAYS * 86400,
         path="/api/v1/auth",
     )
@@ -333,7 +349,19 @@ async def logout(request: Request, response: Response, db: DbDep):
         except Exception:
             pass
 
-    response.delete_cookie(key="epicare_refresh", path="/api/v1/auth")
+    cookie_samesite = settings.COOKIE_SAMESITE.lower()
+    cookie_secure = (
+        settings.COOKIE_SECURE
+        if settings.COOKIE_SECURE is not None
+        else (not settings.DEBUG or cookie_samesite == "none")
+    )
+    response.delete_cookie(
+        key="epicare_refresh",
+        path="/api/v1/auth",
+        domain=settings.COOKIE_DOMAIN,
+        samesite=cookie_samesite,
+        secure=cookie_secure,
+    )
     return None
 
 
