@@ -23,7 +23,6 @@ import {
   Pill,
   HeartHandshake,
   Lightbulb,
-  FileText,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { NotificationPermissionBanner } from '../../components/shared/NotificationPermissionBanner';
@@ -55,13 +54,6 @@ const cardVariant: Variants = {
 
 /* ── Quick Actions Data ── */
 const quickActions = [
-  {
-    to: '/records',
-    icon: <FileText size={18} />,
-    label: 'Medical Records',
-    color: '#166534',
-    bg: 'rgba(22, 101, 52, 0.08)',
-  },
   {
     to: '/eeg',
     icon: <BrainCircuit size={18} />,

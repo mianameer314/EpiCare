@@ -43,8 +43,8 @@ interface NavItem {
 
 const patientNavItems: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={19} /> },
-  { to: '/records', label: 'Medical Records', icon: <FileText size={19} /> },
   { to: '/eeg', label: 'EEG Diagnostics', icon: <BrainCircuit size={19} /> },
+  { to: '/records', label: 'Medical Records', icon: <FileText size={19} /> },
   { to: '/medications', label: 'Medications', icon: <Pill size={19} /> },
   { to: '/lifestyle', label: 'Lifestyle & Logs', icon: <Activity size={19} /> },
   { to: '/network', label: 'Care Network', icon: <HeartHandshake size={19} /> },
