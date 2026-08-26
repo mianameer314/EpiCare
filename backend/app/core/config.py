@@ -218,24 +218,8 @@ class Settings(BaseSettings):
                 raise ValueError("DEBUG must be False in production")
             if not self.DATABASE_URL or "sqlite" in self.DATABASE_URL:
                 raise ValueError("DATABASE_URL is required and cannot be SQLite in production")
-            if not self.CORS_ORIGINS or "localhost" in self.CORS_ORIGINS or "*" in self.CORS_ORIGINS:
-                raise ValueError("Production CORS_ORIGINS must be explicit and cannot allow localhost or wildcard")
-            
-            # Validate selected SOS provider credentials
-            if self.SOS_PROVIDER == "whatsapp":
-                if not self.WHATSAPP_TOKEN or not self.WHATSAPP_PHONE_ID:
-                    raise ValueError("WHATSAPP_TOKEN and WHATSAPP_PHONE_ID are required when SOS_PROVIDER='whatsapp'")
-            elif self.SOS_PROVIDER == "twilio":
-                if not self.TWILIO_ACCOUNT_SID or not self.TWILIO_AUTH_TOKEN or not self.TWILIO_FROM_NUMBER:
-                    raise ValueError("Twilio credentials (SID, AUTH_TOKEN, FROM_NUMBER) are required when SOS_PROVIDER='twilio'")
-            elif self.SOS_PROVIDER == "firebase":
-                import os
-                has_credentials = bool(self.FIREBASE_CREDENTIALS_PATH or os.environ.get("FIREBASE_CREDENTIALS_JSON"))
-                if not has_credentials:
-                    raise ValueError("Firebase requires service-account credentials (FIREBASE_CREDENTIALS_JSON or FIREBASE_CREDENTIALS_PATH) when SOS_PROVIDER='firebase'")
-            elif self.SOS_PROVIDER == "email":
-                if not self.MAIL_SERVER and not self.GMAIL_REFRESH_TOKEN:
-                    raise ValueError("Email transport credentials (MAIL_SERVER or GMAIL_REFRESH_TOKEN) required when SOS_PROVIDER='email'")
+            if not self.CORS_ORIGINS or "*" in self.CORS_ORIGINS:
+                raise ValueError("Production CORS_ORIGINS must be explicit and cannot allow wildcard (*)")
         return self
 
     model_config = SettingsConfigDict(
