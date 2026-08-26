@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Siren, MapPin, HeartHandshake } from 'lucide-react';
+import { Siren, MapPin, HeartHandshake, CheckCircle2, ExternalLink } from 'lucide-react';
 import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import { dashboardApi } from '../../api/dashboard';
 import { seizuresApi, type ManualSeizureLogCreate } from '../../api/seizures';
@@ -488,6 +488,94 @@ export function CaretakerWorkspace() {
             onClose={() => setConfirmSosDialogOpen(false)}
           />
         </>
+      )}
+
+      {/* ── High-Priority Real-Time Emergency SOS Modal Popup ── */}
+      {activeEmergencyAlert && (
+        <div className="emergency-alert-overlay" role="dialog" aria-modal="true" aria-labelledby="sos-alert-title">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="emergency-alert-card"
+          >
+            <div className="emergency-alert-header">
+              <h2 id="sos-alert-title">
+                <Siren size={28} className="animate-bounce" />
+                <span>CRITICAL SEIZURE ALERT</span>
+              </h2>
+              <p className="emergency-alert-subtitle">
+                {activePatient?.patient?.full_name || 'Designated Patient'} triggered an Emergency SOS!
+              </p>
+            </div>
+
+            <div className="emergency-alert-body">
+              <div className="emergency-alert-meta-box">
+                <div>
+                  <span className="meta-box-label">Patient Account:</span>
+                  <div className="meta-box-val">{activePatient?.patient?.full_name}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span className="meta-box-label">Time of Trigger:</span>
+                  <div className="meta-box-val red">
+                    {new Date(activeEmergencyAlert.triggered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </div>
+                </div>
+              </div>
+
+              {activeEmergencyAlert.latitude && activeEmergencyAlert.longitude ? (
+                <div className="emergency-location-box">
+                  <div className="emergency-location-content">
+                    <div className="location-tag-info">
+                      <MapPin size={20} color="#dc2626" />
+                      <div>
+                        <div className="location-tag-title">Patient Live Location Tagged</div>
+                        <div className="location-tag-sub">
+                          Instant 1-tap turn-by-turn navigation
+                        </div>
+                      </div>
+                    </div>
+                    <a
+                      href={`https://maps.google.com/?q=${activeEmergencyAlert.latitude},${activeEmergencyAlert.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-sm btn-open-map"
+                    >
+                      <span>Open Live Map</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="emergency-location-box unavail">
+                  Location was not available or disabled on patient device at time of trigger.
+                </div>
+              )}
+
+              <div className="emergency-first-aid-box">
+                <div className="first-aid-header-label">
+                  🛡️ EPILEPSY FIRST-AID PROTOCOL:
+                </div>
+                <ul className="first-aid-bullets">
+                  <li>Ease the patient gently onto their side (recovery position) to keep airway clear.</li>
+                  <li>Clear all sharp, hard, or dangerous objects away from them.</li>
+                  <li>Do NOT restrain movement and do NOT place anything in their mouth.</li>
+                  <li>If seizure lasts longer than 5 minutes, immediately call local emergency services.</li>
+                </ul>
+              </div>
+
+              <div className="emergency-alert-footer">
+                <button
+                  type="button"
+                  className="btn-emergency-ack"
+                  onClick={handleAcknowledgeAlert}
+                >
+                  <CheckCircle2 size={18} />
+                  <span>I Acknowledge &amp; Am Responding to this Seizure</span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
       )}
 
       {sosOverlayOpen && (
