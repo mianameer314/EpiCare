@@ -8,6 +8,7 @@ class EnrichedUserBase(BaseModel):
     full_name: str
     email: EmailStr
     phone_number: Optional[str] = None
+    profile_photo_url: Optional[str] = None
 
 # For Patient viewing their connected Doctor
 class PatientDoctorConnectionOut(BaseModel):

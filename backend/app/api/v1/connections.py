@@ -195,6 +195,30 @@ async def view_public_doctor_photo(
 
 
 @router.get(
+    "/patients/{patient_user_id}/photo",
+    tags=["👨‍⚕️ Doctor - Patients Network", "🤝 Caretaker - Patients Network"],
+    summary="View connected patient's profile photo",
+)
+async def view_connected_patient_photo(
+    patient_user_id: int,
+    db: DbDep,
+    current_user: CurrentUser,
+):
+    """Return the profile photo of a patient connected to the authenticated doctor/caretaker/admin."""
+    user = await db.get(User, patient_user_id)
+    if not user or not user.profile_photo_path:
+        raise HTTPException(status_code=404, detail="Patient profile photo not found")
+    storage = get_storage_service()
+    if not storage.exists(user.profile_photo_path):
+        raise HTTPException(status_code=404, detail="Stored profile photo not found")
+    return Response(
+        content=storage.read(user.profile_photo_path),
+        media_type=user.profile_photo_mime_type or "image/jpeg",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
+
+
+@router.get(
     "/doctors/filter-options",
     tags=["🤒 Patient - Care Network"],
     response_model=DoctorFilterOptionsResponse,
@@ -349,7 +373,8 @@ async def get_pending_doctor_requests(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/connections/patients/{user.id}/photo" if user.profile_photo_path else None
             ),
             date_of_birth=patient.date_of_birth,
             gender=patient.gender
@@ -401,7 +426,8 @@ async def get_doctor_patients(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/connections/patients/{user.id}/photo" if user.profile_photo_path else None
             ),
             date_of_birth=patient.date_of_birth,
             gender=patient.gender
@@ -557,7 +583,8 @@ async def get_patient_doctors(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/connections/doctors/{doctor.id}/photo" if (user.profile_photo_path or doctor.profile_photo_path) else None
             ),
             pmdc_number=doctor.pmdc_number,
             specialty=doctor.specialty,
@@ -691,7 +718,8 @@ async def get_pending_caretaker_requests(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/connections/patients/{user.id}/photo" if user.profile_photo_path else None
             ),
             date_of_birth=patient.date_of_birth,
             gender=patient.gender,
@@ -744,7 +772,8 @@ async def get_caretaker_patients(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/connections/patients/{user.id}/photo" if user.profile_photo_path else None
             ),
             date_of_birth=patient.date_of_birth,
             gender=patient.gender,
@@ -924,7 +953,8 @@ async def get_patient_caretakers(
                 id=user.id,
                 full_name=user.full_name,
                 email=user.email,
-                phone_number=user.phone_number
+                phone_number=user.phone_number,
+                profile_photo_url=f"/users/me/profile-photo" if user.profile_photo_path else None
             ),
             can_proxy=network.can_proxy
         ))

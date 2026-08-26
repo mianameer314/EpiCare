@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { NavLink, Outlet, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../hooks/useAuth';
 import {
   LayoutDashboard,
@@ -21,17 +22,21 @@ import {
   ArrowLeft,
   Lightbulb,
   FileText,
+  Users,
+  Search,
 } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useUnsavedChangesContext } from '../../providers/UnsavedChangesProvider';
 import { BrandLogo } from '../shared/BrandLogo';
+import { PatientAvatar } from '../shared/PatientAvatar';
 import { apiClient } from '../../api/client';
+import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import './AppShell.css';
 
 /* ────────────────────────────────────────────────────
    AppShell — Modern Medical Spatial Layout
-   - Patients get full clinical navigation sidebar
-   - Admins, Doctors & Caregivers get full-width dedicated console
+   - Patients & Doctors get full clinical spatial sidebar
+   - Admins & Caregivers get full-width dedicated console
    - Top Header Bar with Safety Status, SOS Button & Profile Dropdown
    ──────────────────────────────────────────────────── */
 
@@ -56,19 +61,42 @@ export function AppShell() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { safeNavigate, isDirty, confirmNavigation } = useUnsavedChangesContext();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [doctorSearchQuery, setDoctorSearchQuery] = useState('');
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-  // Only Patients have multi-tab navigation modules; Admins, Doctors, Caretakers get dedicated full-width consoles
   const userRole = user?.role?.toUpperCase();
   const isChatRoute = location.pathname === '/chat';
-  const hasSidebar = userRole === 'PATIENT' && !isChatRoute;
+  const hasSidebar = (userRole === 'PATIENT' || userRole === 'DOCTOR') && !isChatRoute;
+
+  // Doctor Patients Cohort Query
+  const { data: doctorPatients = [], isLoading: doctorPatientsLoading } = useQuery({
+    queryKey: ['doctor', 'patients'],
+    queryFn: connectionsApi.getDoctorPatients,
+    enabled: userRole === 'DOCTOR',
+  });
+
+  const filteredDoctorPatients = useMemo(() => {
+    if (!doctorSearchQuery.trim()) return doctorPatients;
+    const q = doctorSearchQuery.toLowerCase();
+    return doctorPatients.filter((p: ConnectedPatient) => {
+      const name = p.patient?.full_name?.toLowerCase() || '';
+      const email = p.patient?.email?.toLowerCase() || '';
+      return name.includes(q) || email.includes(q);
+    });
+  }, [doctorPatients, doctorSearchQuery]);
+
+  const activePatientId =
+    searchParams.get('patient_id')
+      ? Number(searchParams.get('patient_id'))
+      : (doctorPatients[0]?.patient?.id ?? null);
 
   // Auto-collapse the sidebar when visiting the profile page, and expand it elsewhere
   useEffect(() => {
@@ -191,7 +219,7 @@ export function AppShell() {
               <BrandLogo
                 size="md"
                 showText={!sidebarCollapsed}
-                subtitle="Neurology AI"
+                subtitle={userRole === 'DOCTOR' ? 'Clinical System' : 'Neurology AI'}
                 to="/dashboard"
               />
             </div>
@@ -208,39 +236,139 @@ export function AppShell() {
 
           {/* ── Navigation Links ── */}
           <nav className="sidebar-nav">
-            <div className="nav-section-label">
-              {!sidebarCollapsed && <span>Navigation</span>}
-            </div>
+            {userRole === 'DOCTOR' ? (
+              <div className="sidebar-doctor-cohort-nav">
+                <div className="nav-section-label">
+                  {!sidebarCollapsed ? (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Users size={13} style={{ color: 'var(--color-primary)' }} />
+                        <span>Patient Cohort</span>
+                      </span>
+                      <span className="sidebar-count-badge">{doctorPatients.length}</span>
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center' }} title={`Patient Cohort (${doctorPatients.length})`}>
+                      <Users size={16} />
+                    </div>
+                  )}
+                </div>
 
-            {patientNavItems.map((item) => {
-              const isActive = location.pathname === item.to;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={(e) => {
-                    if (isDirty && location.pathname !== item.to) {
-                      e.preventDefault();
-                      safeNavigate(item.to);
-                    }
-                  }}
-                  className={`sidebar-link ${isActive ? 'active' : ''}`}
-                  title={sidebarCollapsed ? item.label : undefined}
-                >
-                  {isActive && (
-                    <motion.div
-                      className="sidebar-active-pill"
-                      layoutId="activeNavPill"
-                      transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                {/* Cohort Search (if expanded and has patients) */}
+                {!sidebarCollapsed && doctorPatients.length > 0 && (
+                  <div className="sidebar-cohort-search-wrap">
+                    <Search size={13} className="sidebar-search-icon" />
+                    <input
+                      type="text"
+                      className="sidebar-cohort-search-input"
+                      placeholder="Search cohort..."
+                      value={doctorSearchQuery}
+                      onChange={(e) => setDoctorSearchQuery(e.target.value)}
+                      aria-label="Search patient cohort"
                     />
+                    {doctorSearchQuery && (
+                      <button
+                        type="button"
+                        className="sidebar-search-clear"
+                        onClick={() => setDoctorSearchQuery('')}
+                        aria-label="Clear search"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Patient Cohort Items */}
+                <div className="sidebar-doctor-patient-list">
+                  {doctorPatientsLoading ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '6px' }}>
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="skeleton" style={{ height: '42px', borderRadius: '12px' }} />
+                      ))}
+                    </div>
+                  ) : filteredDoctorPatients.length === 0 ? (
+                    <div className="sidebar-cohort-empty">
+                      {!sidebarCollapsed && <span>No patients found</span>}
+                    </div>
+                  ) : (
+                    filteredDoctorPatients.map((p: ConnectedPatient) => {
+                      const isSelected = activePatientId === p.patient?.id;
+
+                      return (
+                        <button
+                          key={p.connection_id}
+                          type="button"
+                          className={`sidebar-patient-btn ${isSelected ? 'active' : ''}`}
+                          onClick={() => {
+                            navigate(`/dashboard?patient_id=${p.patient?.id}`);
+                          }}
+                          title={sidebarCollapsed ? `${p.patient?.full_name} (${p.patient?.email})` : undefined}
+                        >
+                          {isSelected && (
+                            <motion.div
+                              className="sidebar-active-pill"
+                              layoutId="activeDoctorPatientPill"
+                              transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                            />
+                          )}
+                          <PatientAvatar
+                            patientId={p.patient?.id}
+                            name={p.patient?.full_name}
+                            photoUrl={p.patient?.profile_photo_url}
+                            size="sm"
+                            className="sidebar-patient-avatar"
+                            showActiveDot={isSelected}
+                          />
+                          {!sidebarCollapsed && (
+                            <div className="sidebar-patient-text">
+                              <span className="sidebar-patient-name">{p.patient?.full_name}</span>
+                              <span className="sidebar-patient-sub">{p.patient?.email}</span>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })
                   )}
-                  <span className="sidebar-link-icon">{item.icon}</span>
-                  {!sidebarCollapsed && (
-                    <span className="sidebar-link-label">{item.label}</span>
-                  )}
-                </NavLink>
-              );
-            })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="nav-section-label">
+                  {!sidebarCollapsed && <span>Navigation</span>}
+                </div>
+
+                {patientNavItems.map((item) => {
+                  const isActive = location.pathname === item.to;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={(e) => {
+                        if (isDirty && location.pathname !== item.to) {
+                          e.preventDefault();
+                          safeNavigate(item.to);
+                        }
+                      }}
+                      className={`sidebar-link ${isActive ? 'active' : ''}`}
+                      title={sidebarCollapsed ? item.label : undefined}
+                    >
+                      {isActive && (
+                        <motion.div
+                          className="sidebar-active-pill"
+                          layoutId="activeNavPill"
+                          transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                        />
+                      )}
+                      <span className="sidebar-link-icon">{item.icon}</span>
+                      {!sidebarCollapsed && (
+                        <span className="sidebar-link-label">{item.label}</span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </>
+            )}
           </nav>
         </aside>
       )}

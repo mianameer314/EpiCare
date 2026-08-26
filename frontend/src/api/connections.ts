@@ -10,6 +10,7 @@ export interface EnrichedUserBase {
   full_name: string;
   email: string;
   phone_number?: string | null;
+  profile_photo_url?: string | null;
 }
 
 export interface DoctorSearchItem {
@@ -151,6 +152,9 @@ export const connectionsApi = {
 
   approveDoctorRequest: (connectionId: number) =>
     apiClient.post(`/connections/doctors/approve/${connectionId}`),
+
+  getConnectedPatientPhoto: (patientUserId: number) =>
+    apiClient.getBlob(`/connections/patients/${patientUserId}/photo`),
 
   // ── Caretaker Endpoints ──
   getCaretakerPendingInvites: async () => {

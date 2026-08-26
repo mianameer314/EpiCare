@@ -913,6 +913,199 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
+/* ── Doctor Patient Cohort Sidebar Items ── */
+.sidebar-doctor-cohort-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.sidebar-count-badge {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--color-primary);
+  padding: 1px 6px;
+  background: #edf1ee;
+  border-radius: var(--radius-full);
+  box-shadow: inset 1px 1px 2px rgba(175, 188, 180, 0.4), inset -1px -1px 2px #ffffff;
+}
+
+.sidebar-cohort-search-wrap {
+  position: relative;
+  margin: 0 4px 6px;
+  display: flex;
+  align-items: center;
+}
+
+.sidebar-search-icon {
+  position: absolute;
+  left: 10px;
+  color: #88988e;
+  pointer-events: none;
+}
+
+.sidebar-cohort-search-input {
+  width: 100%;
+  padding: 8px 24px 8px 28px;
+  font-size: 11px;
+  border-radius: 12px;
+  background: #edf1ee;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 2px 2px 4px rgba(175, 188, 180, 0.4), inset -2px -2px 4px #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.sidebar-cohort-search-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: inset 2px 2px 4px rgba(22, 101, 52, 0.15), inset -2px -2px 4px #ffffff, 0 0 0 2px rgba(22, 101, 52, 0.2);
+}
+
+.sidebar-search-clear {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.sidebar-doctor-patient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-patient-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  color: #4a5d52;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  position: relative;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  min-height: 48px;
+  overflow: hidden;
+  user-select: none;
+  transform: translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1), color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.sidebar-collapsed .sidebar-patient-btn {
+  justify-content: center;
+  padding: 8px 0;
+  border-radius: var(--radius-full);
+}
+
+.sidebar-patient-btn:not(.active):hover {
+  background: #edf1ee;
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 
+    -4px -4px 8px #ffffff,
+    4px 4px 10px rgba(175, 188, 180, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: #1e3d2b;
+  transform: translate3d(0, -1.5px, 0);
+}
+
+.sidebar-patient-btn.active {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.sidebar-patient-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #edf1ee;
+  color: #166534;
+  font-weight: 800;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: -2px -2px 4px #ffffff, 2px 2px 4px rgba(175, 188, 180, 0.4);
+}
+
+.sidebar-patient-avatar img.patient-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sidebar-patient-btn.active .sidebar-patient-avatar {
+  background: #ffffff;
+  color: #166534;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.sidebar-avatar-active-dot,
+.avatar-active-dot {
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 1.5px solid #ffffff;
+  z-index: 2;
+}
+
+.sidebar-patient-text {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-patient-name {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.sidebar-patient-sub {
+  font-size: 10px;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-cohort-empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 11px;
+  color: #88988e;
+}
+
 /* ── Mobile Menu Controls ── */
 .mobile-menu-toggle {
   display: none;
