@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Siren, Phone, X, Check, Loader2 } from 'lucide-react';
@@ -20,6 +21,7 @@ export function SOSButton() {
   const isSubmittingRef = useRef(false);
   const queryClient = useQueryClient();
   const toast = useToast();
+  const navigate = useNavigate();
 
   const handleTrigger = () => {
     setState('confirming');
@@ -33,7 +35,7 @@ export function SOSButton() {
 
     try {
       const geo = await getAccurateLocation();
-      await emergencyApi.triggerSOS({
+      const res = await emergencyApi.triggerSOS({
         latitude: geo.latitude,
         longitude: geo.longitude,
         location_available: geo.location_available,
@@ -42,10 +44,14 @@ export function SOSButton() {
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'stats'] });
       setState('success');
       toast.error('Emergency SOS dispatched to response network.');
-      setTimeout(() => {
-        setState('idle');
-        isSubmittingRef.current = false;
-      }, 3000);
+
+      // Automatically route to Emergency Protocol page with live active overlay
+      navigate('/emergency', {
+        state: {
+          autoActive: res,
+          coords: { lat: geo.latitude, lng: geo.longitude },
+        },
+      });
     } catch (err: any) {
       const msg = err.message || 'Failed to send SOS. Try calling emergency services directly.';
       setErrorMessage(msg);

@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pagination } from '../../components/ui/Pagination';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -51,6 +52,7 @@ function getRelativeTimeString(dateStr: string): string {
 }
 
 export function EmergencyPage() {
+  const location = useLocation();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [activeProtocol, setActiveProtocol] = useState<SosEventCreateResponse | null>(null);
@@ -64,6 +66,17 @@ export function EmergencyPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedEvent, setSelectedEvent] = useState<SosEvent | null>(null);
+
+  // 1. Auto-open if routed from Dashboard SOS button
+  useEffect(() => {
+    if (location.state?.autoActive) {
+      setActiveProtocol(location.state.autoActive);
+      if (location.state.coords) {
+        setTriggerCoords(location.state.coords);
+      }
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
     queryKey: ['emergency', 'contacts'],
@@ -85,6 +98,23 @@ export function EmergencyPage() {
       }),
     refetchInterval: 15000,
   });
+
+  // 2. Auto-open if an SOS was triggered in the last 5 minutes and not dismissed
+  useEffect(() => {
+    if (sosHistory?.items?.length && activeProtocol === null) {
+      const latest = sosHistory.items[0];
+      const triggeredTime = new Date(latest.triggered_at).getTime();
+      const isDismissed = sessionStorage.getItem(`epicare_dismissed_sos_${latest.id}`);
+      if (Date.now() - triggeredTime < 5 * 60 * 1000 && !isDismissed) {
+        setActiveProtocol({
+          event_id: latest.id,
+          message: 'Active Emergency Alert',
+          status: latest.status,
+        });
+        setTriggerCoords({ lat: latest.latitude ?? null, lng: latest.longitude ?? null });
+      }
+    }
+  }, [sosHistory, activeProtocol]);
 
   const sosMutation = useMutation({
     mutationFn: async () => {
@@ -648,7 +678,12 @@ export function EmergencyPage() {
             eventId={activeProtocol.event_id}
             latitude={triggerCoords.lat}
             longitude={triggerCoords.lng}
-            onDeactivate={() => setActiveProtocol(null)}
+            onDeactivate={() => {
+              if (activeProtocol?.event_id) {
+                sessionStorage.setItem(`epicare_dismissed_sos_${activeProtocol.event_id}`, 'true');
+              }
+              setActiveProtocol(null);
+            }}
           />
         )}
       </AnimatePresence>

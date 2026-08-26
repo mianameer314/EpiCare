@@ -41,7 +41,7 @@ function getAudioContext(): AudioContext | null {
       }
     }
     if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume().catch(() => {});
+      sharedAudioCtx.resume().catch(() => { });
     }
     return sharedAudioCtx;
   } catch {
@@ -53,7 +53,7 @@ if (typeof window !== 'undefined') {
   const unlockAudio = () => {
     const ctx = getAudioContext();
     if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx.resume().catch(() => { });
     }
   };
   window.addEventListener('click', unlockAudio, { once: true });
@@ -67,7 +67,7 @@ function playEmergencyBeep() {
     if (!audioCtx) return;
 
     if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().catch(() => { });
     }
 
     const now = audioCtx.currentTime;
@@ -111,8 +111,8 @@ function stopEmergencyAlarmLoop() {
   }
   if (sharedAudioCtx) {
     try {
-      sharedAudioCtx.close().catch(() => {});
-    } catch {}
+      sharedAudioCtx.close().catch(() => { });
+    } catch { }
     sharedAudioCtx = null;
   }
 }
@@ -126,7 +126,7 @@ try {
       JSON.parse(cached).forEach((id: number) => dismissedSet.add(id));
     }
   }
-} catch {}
+} catch { }
 
 function isSosDismissed(id: number): boolean {
   return dismissedSet.has(id);
@@ -138,7 +138,7 @@ function markSosDismissed(id: number) {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('epicare_dismissed_sos', JSON.stringify(Array.from(dismissedSet)));
     }
-  } catch {}
+  } catch { }
 }
 
 /* ────────────────────────────────────────────────────
