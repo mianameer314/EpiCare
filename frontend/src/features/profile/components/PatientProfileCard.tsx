@@ -9,6 +9,16 @@ import {
   Edit3,
   Loader2,
   Save,
+  Calendar,
+  User,
+  Droplet,
+  MapPin,
+  Stethoscope,
+  Zap,
+  Clock,
+  FileText,
+  PhoneCall,
+  X,
 } from 'lucide-react';
 import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
@@ -98,44 +108,27 @@ export function PatientProfileCard({
     e.preventDefault();
     setProfileError('');
 
-    const normalizedBlood = patientForm.blood_type?.trim().toUpperCase().replace(/^0/, 'O') || '';
-    const cleanDob = patientForm.date_of_birth || '';
+    const newErrors: ValidationErrors = {};
+    if (patientForm.date_of_birth) {
+      const err = validateField('date_of_birth', patientForm.date_of_birth);
+      if (err) newErrors.date_of_birth = err;
+    }
+    if (patientForm.blood_type) {
+      const err = validateField('blood_type', patientForm.blood_type);
+      if (err) newErrors.blood_type = err;
+    }
+    if (patientForm.emergency_contact_phone) {
+      const err = validateField('emergency_contact_phone', patientForm.emergency_contact_phone);
+      if (err) newErrors.emergency_contact_phone = err;
+    }
 
-    const formErrors: ValidationErrors = {
-      date_of_birth: validateField('date_of_birth', cleanDob),
-      blood_type: validateField('blood_type', normalizedBlood),
-      emergency_contact_phone: validateField('emergency_contact_phone', patientForm.emergency_contact_phone || ''),
-      primary_diagnosis: validateField('primary_diagnosis', patientForm.primary_diagnosis || ''),
-      city: validateField('city', patientForm.city || ''),
-      emergency_contact_name: validateField('emergency_contact_name', patientForm.emergency_contact_name || ''),
-      emergency_contact_relation: validateField('emergency_contact_relation', patientForm.emergency_contact_relation || ''),
-    };
-
-    const activeErrors = Object.entries(formErrors).filter(([_, msg]) => !!msg);
-
-    if (activeErrors.length > 0) {
-      setErrors(formErrors);
-      setProfileError('Please correct the highlighted fields with red warnings below.');
-      const firstInvalidId = `p_${activeErrors[0][0].replace('emergency_contact_', 'em_')}`;
-      const el = document.getElementById(firstInvalidId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.focus();
-      }
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setProfileError('Please correct the highlighted validation errors.');
       return;
     }
 
-    setErrors({});
-    updatePatientMutation.mutate({
-      ...patientForm,
-      blood_type: normalizedBlood || null,
-      city: patientForm.city?.trim() || null,
-      primary_diagnosis: patientForm.primary_diagnosis?.trim() || null,
-      emergency_contact_name: patientForm.emergency_contact_name?.trim() || null,
-      emergency_contact_relation: patientForm.emergency_contact_relation?.trim() || null,
-      emergency_contact_phone: patientForm.emergency_contact_phone?.trim() || null,
-      notes: patientForm.notes?.trim() || null,
-    });
+    updatePatientMutation.mutate(patientForm);
   };
 
   const toggleTrigger = (trigger: string) => {
@@ -178,11 +171,19 @@ export function PatientProfileCard({
   };
 
   return (
-    <div className="glass-panel" style={{ padding: 'var(--space-6)' }}>
-      <div className="bento-header" style={{ marginBottom: 'var(--space-4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <Activity size={18} style={{ color: 'var(--color-primary)' }} />
-          <h3>Patient Medical & Seizure Profile</h3>
+    <div className="glass-panel profile-section-card">
+      {/* ── Section Title Bar ── */}
+      <div className="profile-section-header">
+        <div className="profile-section-title-wrap">
+          <div className="profile-section-icon-aura green">
+            <Activity size={20} />
+          </div>
+          <div>
+            <h3 className="profile-section-title">Medical &amp; Seizure Dossier</h3>
+            <p className="profile-section-subtitle">
+              Clinical classification, baseline demographics, emergency dispatch contact, and known triggers.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -193,149 +194,204 @@ export function PatientProfileCard({
       )}
 
       {!isEditing ? (
-        <div>
-          {/* 1. Clinical Demographics View */}
-          <div style={{ marginBottom: 'var(--space-4)' }}>
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
-              1. Clinical Demographics
+        <div className="profile-view-body">
+          {/* 1. Clinical Demographics 4-Tile Grid */}
+          <div className="profile-sub-block">
+            <h4 className="profile-block-heading">
+              <span>1. Baseline Demographics</span>
             </h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Date of Birth</div>
-                <div id="p_dob" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.date_of_birth || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
+            <div className="profile-bento-grid">
+              <div className="bento-tile">
+                <div className="bento-tile-icon blue">
+                  <Calendar size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Date of Birth</span>
+                  <div id="p_dob" className="bento-tile-val">
+                    {patientForm.date_of_birth ? (
+                      new Date(patientForm.date_of_birth).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    ) : (
+                      <span className="unprovided">Not provided</span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Gender</div>
-                <div id="p_gender" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.gender || 'Male'}
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon green">
+                  <User size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Gender</span>
+                  <div id="p_gender" className="bento-tile-val">
+                    {patientForm.gender || 'Male'}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Blood Group</div>
-                <div id="p_blood" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.blood_type || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon rose">
+                  <Droplet size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Blood Group</span>
+                  <div id="p_blood" className="bento-tile-val">
+                    {patientForm.blood_type ? (
+                      <span className="blood-group-pill">{patientForm.blood_type}</span>
+                    ) : (
+                      <span className="unprovided">Not provided</span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>City / Region</div>
-                <div id="p_city" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.city || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon amber">
+                  <MapPin size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">City / Region</span>
+                  <div id="p_city" className="bento-tile-val">
+                    {patientForm.city || <span className="unprovided">Not provided</span>}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 2. Diagnosis View */}
-          <div style={{ marginBottom: 'var(--space-4)', borderTop: '1px solid rgba(45, 90, 63, 0.08)', paddingTop: 'var(--space-3)' }}>
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>
-              2. Epilepsy Classification & Diagnosis
+          {/* 2. Epilepsy Diagnosis & Clinical Classification Card */}
+          <div className="profile-sub-block">
+            <h4 className="profile-block-heading">
+              <span>2. Epilepsy Classification &amp; Clinical Diagnosis</span>
             </h4>
-            <div id="p_diag" style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--color-text-main)' }}>
-              {patientForm.primary_diagnosis || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>No primary diagnosis entered</span>}
-            </div>
-          </div>
-
-          {/* 3. Emergency Contact View */}
-          <div style={{ padding: 'var(--space-4)', background: 'rgba(239, 68, 68, 0.03)', borderRadius: 'var(--radius-lg)', border: '1px solid rgba(239, 68, 68, 0.15)', marginBottom: 'var(--space-4)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: 'var(--space-3)', color: '#dc2626' }}>
-              <ShieldAlert size={16} />
-              <h4 style={{ margin: 0, fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 700 }}>
-                3. Emergency Crisis Contact (For SOS Dispatch)
-              </h4>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-3)' }}>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Emergency Contact Name</div>
-                <div id="p_em_name" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.emergency_contact_name || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
-                </div>
+            <div className="diagnosis-highlight-card">
+              <div className="diagnosis-icon-wrap">
+                <Stethoscope size={22} />
               </div>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Relationship</div>
-                <div id="p_em_rel" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                  {patientForm.emergency_contact_relation || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Emergency Phone</div>
-                <div id="p_em_phone" style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: '#dc2626' }}>
-                  {patientForm.emergency_contact_phone || <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Not provided</span>}
+              <div className="diagnosis-content">
+                <span className="diagnosis-label">Primary Neurological Diagnosis</span>
+                <div id="p_diag" className="diagnosis-value">
+                  {patientForm.primary_diagnosis || (
+                    <span className="unprovided">No formal epilepsy diagnosis entered yet</span>
+                  )}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 4. Known Triggers View */}
-          <div style={{ marginBottom: 'var(--space-4)', borderTop: '1px solid rgba(45, 90, 63, 0.08)', paddingTop: 'var(--space-3)' }}>
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>
-              4. Known Seizure Triggers
+          {/* 3. Emergency Crisis Contact (SOS Dispatch) */}
+          <div className="profile-sub-block">
+            <div className="emergency-dossier-card">
+              <div className="emergency-card-header">
+                <div className="emergency-header-title">
+                  <ShieldAlert size={18} />
+                  <h4>3. Designated Emergency Crisis Contact (SOS Auto-Relay)</h4>
+                </div>
+                <span className="emergency-ready-pill">Crisis Relay Active</span>
+              </div>
+
+              <div className="emergency-grid">
+                <div className="emergency-stat-item">
+                  <span className="stat-label">Contact Name</span>
+                  <div id="p_em_name" className="stat-value">
+                    {patientForm.emergency_contact_name || <span className="unprovided">Not provided</span>}
+                  </div>
+                </div>
+
+                <div className="emergency-stat-item">
+                  <span className="stat-label">Relationship</span>
+                  <div id="p_em_rel" className="stat-value">
+                    {patientForm.emergency_contact_relation || <span className="unprovided">Not provided</span>}
+                  </div>
+                </div>
+
+                <div className="emergency-stat-item">
+                  <span className="stat-label">Emergency Phone</span>
+                  <div id="p_em_phone" className="stat-value phone">
+                    <PhoneCall size={14} />
+                    <span>{patientForm.emergency_contact_phone || 'Not provided'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Known Seizure Triggers */}
+          <div className="profile-sub-block">
+            <h4 className="profile-block-heading">
+              <span>4. Known Seizure Triggers &amp; Sensitivities</span>
             </h4>
-            <div id="p_triggers" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <div id="p_triggers" className="triggers-chips-wrap">
               {patientForm.known_triggers && patientForm.known_triggers.length > 0 ? (
                 patientForm.known_triggers.map((trig) => (
-                  <span
-                    key={trig}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '4px 12px',
-                      borderRadius: 'var(--radius-full)',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      background: 'linear-gradient(135deg, #15803d, #166534)',
-                      color: '#ffffff',
-                      boxShadow: '0 2px 6px rgba(22, 101, 52, 0.15)',
-                    }}
-                  >
-                    <CheckCircle2 size={12} />
+                  <span key={trig} className="trigger-pill-item">
+                    <Zap size={13} />
                     <span>{trig}</span>
                   </span>
                 ))
               ) : (
-                <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic', fontSize: 'var(--text-sm)' }}>
-                  No specific triggers logged yet
-                </span>
+                <div className="no-triggers-notice">
+                  <Zap size={15} />
+                  <span>No seizure triggers logged. Record environmental triggers to assist AI risk prediction.</span>
+                </div>
               )}
             </div>
           </div>
 
-          {/* 5. Timezone & Notes View */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)', borderTop: '1px solid rgba(45, 90, 63, 0.08)', paddingTop: 'var(--space-3)' }}>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Preferred Timezone</div>
-              <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{patientForm.timezone || detectedTz}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Additional Clinical Notes</div>
-              <div style={{ fontWeight: 500, fontSize: 'var(--text-sm)', color: patientForm.notes ? 'var(--color-text-main)' : 'var(--color-text-muted)' }}>
-                {patientForm.notes || <span style={{ fontStyle: 'italic' }}>No additional notes</span>}
+          {/* 5. Timezone & Additional Notes */}
+          <div className="profile-sub-block">
+            <div className="notes-timezone-grid">
+              <div className="note-card">
+                <div className="note-card-header">
+                  <Clock size={15} />
+                  <span>Preferred Timezone</span>
+                </div>
+                <div className="note-card-body">
+                  <strong>{patientForm.timezone || detectedTz}</strong>
+                </div>
+              </div>
+
+              <div className="note-card">
+                <div className="note-card-header">
+                  <FileText size={15} />
+                  <span>Additional Clinical Notes</span>
+                </div>
+                <div className="note-card-body">
+                  {patientForm.notes ? (
+                    <p className="clinical-notes-text">{patientForm.notes}</p>
+                  ) : (
+                    <span className="unprovided">No supplementary notes provided.</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Edit Button */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-4)', borderTop: '1px solid rgba(45, 90, 63, 0.08)', paddingTop: 'var(--space-3)' }}>
+          {/* ── Bottom Edit Action Footer ── */}
+          <div className="profile-card-footer">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="btn btn-primary btn-md"
               onClick={() => setIsEditing(true)}
             >
-              <Edit3 size={13} />
+              <Edit3 size={15} />
               <span>Edit Medical Profile</span>
             </button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handlePatientSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-          {/* Demographics */}
-          <div>
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
-              1. Clinical Demographics
-            </h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-4)' }}>
+        /* ══════════════════════════════════════════════════
+           EDITABLE FORM VIEW
+           ══════════════════════════════════════════════════ */
+        <form onSubmit={handlePatientSubmit} className="profile-form-body">
+          {/* 1. Demographics Inputs */}
+          <div className="form-sub-section">
+            <h4 className="form-section-title">1. Baseline Demographics</h4>
+            <div className="form-grid-4">
               <Input
                 id="p_dob"
                 type="date"
@@ -345,15 +401,15 @@ export function PatientProfileCard({
                 error={errors.date_of_birth}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setPatientForm(p => ({ ...p, date_of_birth: val }));
-                  setErrors(prev => ({ ...prev, date_of_birth: validateField('date_of_birth', val) }));
+                  setPatientForm((p) => ({ ...p, date_of_birth: val }));
+                  setErrors((prev) => ({ ...prev, date_of_birth: validateField('date_of_birth', val) }));
                 }}
               />
               <Select
                 id="p_gender"
                 label="Gender"
                 value={patientForm.gender || 'Male'}
-                onChange={(val) => setPatientForm(p => ({ ...p, gender: val as any }))}
+                onChange={(val) => setPatientForm((p) => ({ ...p, gender: val as any }))}
                 options={[
                   { value: 'Male', label: 'Male' },
                   { value: 'Female', label: 'Female' },
@@ -363,204 +419,159 @@ export function PatientProfileCard({
               />
               <Input
                 id="p_blood"
-                label="Blood Group (e.g. O+, A+, B+, AB-)"
+                label="Blood Group"
                 placeholder="e.g. O+, A+, B+, AB-"
                 value={patientForm.blood_type || ''}
                 error={errors.blood_type}
                 onChange={(e) => {
                   const val = e.target.value.toUpperCase().replace(/^0/, 'O');
-                  setPatientForm(p => ({ ...p, blood_type: val }));
-                  setErrors(prev => ({ ...prev, blood_type: validateField('blood_type', val) }));
+                  setPatientForm((p) => ({ ...p, blood_type: val }));
+                  setErrors((prev) => ({ ...prev, blood_type: validateField('blood_type', val) }));
                 }}
               />
               <Input
                 id="p_city"
                 label="City / Region"
-                placeholder="e.g. Islamabad, Pakistan"
+                placeholder="e.g. Attock, Pakistan"
                 value={patientForm.city || ''}
-                error={errors.city}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setPatientForm(p => ({ ...p, city: val }));
-                  setErrors(prev => ({ ...prev, city: validateField('city', val) }));
-                }}
+                onChange={(e) => setPatientForm((p) => ({ ...p, city: e.target.value }))}
               />
             </div>
           </div>
 
-          {/* Diagnosis */}
-          <div>
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-3)' }}>
-              2. Epilepsy Classification & Diagnosis
-            </h4>
+          {/* 2. Diagnosis Input */}
+          <div className="form-sub-section">
+            <h4 className="form-section-title">2. Epilepsy Classification &amp; Diagnosis</h4>
             <Input
               id="p_diag"
-              label="Primary Diagnosis / Seizure Type"
-              placeholder="e.g. Focal Aware Seizures, Temporal Lobe Epilepsy, Generalized Tonic-Clonic"
+              label="Primary Neurological Diagnosis / Epilepsy Type"
+              placeholder="e.g. Generalized Tonic-Clonic Epilepsy, Temporal Lobe Epilepsy"
               value={patientForm.primary_diagnosis || ''}
-              error={errors.primary_diagnosis}
-              onChange={(e) => {
-                const val = e.target.value;
-                setPatientForm(p => ({ ...p, primary_diagnosis: val }));
-                setErrors(prev => ({ ...prev, primary_diagnosis: validateField('primary_diagnosis', val) }));
-              }}
+              onChange={(e) => setPatientForm((p) => ({ ...p, primary_diagnosis: e.target.value }))}
             />
           </div>
 
-          {/* Emergency Contact */}
-          <div style={{ padding: 'var(--space-4)', background: 'rgba(239, 68, 68, 0.03)', borderRadius: 'var(--radius-lg)', border: '1px solid rgba(239, 68, 68, 0.15)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: 'var(--space-3)', color: '#dc2626' }}>
-              <ShieldAlert size={16} />
-              <h4 style={{ margin: 0, fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 700 }}>
-                3. Emergency Crisis Contact (For SOS Dispatch)
-              </h4>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-3)' }}>
+          {/* 3. Emergency Contact Inputs */}
+          <div className="form-sub-section">
+            <h4 className="form-section-title">3. Emergency Crisis Contact (SOS Auto-Relay)</h4>
+            <div className="form-grid-3">
               <Input
                 id="p_em_name"
                 label="Emergency Contact Name"
                 placeholder="e.g. Sarah Khan"
                 value={patientForm.emergency_contact_name || ''}
-                error={errors.emergency_contact_name}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setPatientForm(p => ({ ...p, emergency_contact_name: val }));
-                  setErrors(prev => ({ ...prev, emergency_contact_name: validateField('emergency_contact_name', val) }));
-                }}
+                onChange={(e) => setPatientForm((p) => ({ ...p, emergency_contact_name: e.target.value }))}
               />
               <Input
                 id="p_em_rel"
-                label="Relationship to Patient"
-                placeholder="e.g. Mother, Spouse, Guardian, Brother"
+                label="Relationship"
+                placeholder="e.g. Mother, Spouse, Guardian"
                 value={patientForm.emergency_contact_relation || ''}
-                error={errors.emergency_contact_relation}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setPatientForm(p => ({ ...p, emergency_contact_relation: val }));
-                  setErrors(prev => ({ ...prev, emergency_contact_relation: validateField('emergency_contact_relation', val) }));
-                }}
+                onChange={(e) => setPatientForm((p) => ({ ...p, emergency_contact_relation: e.target.value }))}
               />
               <Input
                 id="p_em_phone"
+                type="tel"
                 label="Emergency Phone Number"
                 placeholder="e.g. +923001234567"
                 value={patientForm.emergency_contact_phone || ''}
                 error={errors.emergency_contact_phone}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setPatientForm(p => ({ ...p, emergency_contact_phone: val }));
-                  setErrors(prev => ({ ...prev, emergency_contact_phone: validateField('emergency_contact_phone', val) }));
+                  setPatientForm((p) => ({ ...p, emergency_contact_phone: val }));
+                  setErrors((prev) => ({
+                    ...prev,
+                    emergency_contact_phone: validateField('emergency_contact_phone', val),
+                  }));
                 }}
               />
             </div>
           </div>
 
-          {/* Known Seizure Triggers */}
-          <div id="p_triggers">
-            <h4 style={{ fontSize: 'var(--text-xs)', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--color-text-muted)', marginBottom: 'var(--space-2)' }}>
-              4. Known Seizure Triggers (Tap to Toggle)
-            </h4>
-            <div className="trigger-picker-grid">
-              {COMMON_EPILEPSY_TRIGGERS.map((trigger) => {
-                const isSelected = (patientForm.known_triggers || []).includes(trigger);
+          {/* 4. Triggers Selection */}
+          <div className="form-sub-section">
+            <h4 className="form-section-title">4. Seizure Triggers</h4>
+            <div className="triggers-selection-grid">
+              {COMMON_EPILEPSY_TRIGGERS.map((trig) => {
+                const isSelected = patientForm.known_triggers?.includes(trig);
                 return (
                   <button
-                    key={trigger}
+                    key={trig}
                     type="button"
-                    className={`trigger-pill-toggle ${isSelected ? 'selected' : ''}`}
-                    onClick={() => toggleTrigger(trigger)}
+                    className={`trigger-toggle-btn ${isSelected ? 'selected' : ''}`}
+                    onClick={() => toggleTrigger(trig)}
                   >
                     {isSelected ? <CheckCircle2 size={13} /> : <Plus size={13} />}
-                    <span>{trigger}</span>
+                    <span>{trig}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Custom Trigger Input */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
-              <input
-                type="text"
-                placeholder="Add custom trigger and press Add..."
+            <div className="custom-trigger-input-wrap">
+              <Input
+                id="custom_trigger"
+                label="Add Custom Trigger"
+                placeholder="e.g. Extreme dehydration"
                 value={customTriggerInput}
                 onChange={(e) => setCustomTriggerInput(e.target.value)}
                 onKeyDown={addCustomTrigger}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-full)',
-                  border: '1px solid rgba(45, 90, 63, 0.2)',
-                  background: 'rgba(255, 255, 255, 0.9)',
-                  fontSize: 'var(--text-xs)',
-                  outline: 'none',
-                  width: '100%',
-                  maxWidth: '260px',
-                  minWidth: 0,
-                }}
               />
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
+                style={{ marginTop: '22px' }}
                 onClick={addCustomTrigger}
-                style={{ fontSize: '11px', padding: '5px 12px', borderRadius: 'var(--radius-full)' }}
               >
-                + Add Custom
+                <Plus size={14} />
+                <span>Add</span>
               </button>
             </div>
           </div>
 
-          {/* Clinical Notes & Timezone */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <label htmlFor="p_tz" className="input-label" style={{ margin: 0 }}>
-                  Preferred Timezone
-                </label>
-                <button
-                  type="button"
-                  className="profile-autodetect-btn"
-                  onClick={() => setPatientForm((p) => ({ ...p, timezone: detectLocalTimezone() }))}
-                  title="Auto-detect timezone from your device"
-                >
-                  Auto-Detect Local Time
-                </button>
-              </div>
+          {/* 5. Timezone & Notes */}
+          <div className="form-sub-section">
+            <h4 className="form-section-title">5. Timezone &amp; Additional Notes</h4>
+            <div className="form-grid-2">
               <Select
-                id="p_tz"
-                label=""
+                id="p_timezone"
+                label="Timezone for Telemetry & Dosing Schedules"
                 value={patientForm.timezone || detectedTz}
-                onChange={(val) => setPatientForm((p) => ({ ...p, timezone: val }))}
                 options={allTimezoneOptions}
+                onChange={(val) => setPatientForm((p) => ({ ...p, timezone: val }))}
+              />
+              <Input
+                id="p_notes"
+                label="Additional Clinical Notes"
+                placeholder="e.g. Doctor recommends resting 15 mins after waking"
+                value={patientForm.notes || ''}
+                onChange={(e) => setPatientForm((p) => ({ ...p, notes: e.target.value }))}
               />
             </div>
-
-            <Input
-              id="p_notes"
-              label="Additional Clinical Notes"
-              placeholder="e.g. Aura sensations, post-ictal confusion details..."
-              value={patientForm.notes || ''}
-              onChange={(e) => setPatientForm(p => ({ ...p, notes: e.target.value }))}
-            />
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+          {/* ── Form Actions Footer ── */}
+          <div className="profile-card-footer">
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-outline btn-md"
               onClick={handleCancel}
+              disabled={updatePatientMutation.isPending}
             >
-              Cancel
+              <X size={15} />
+              <span>Cancel</span>
             </button>
             <button
               type="submit"
-              className="btn btn-primary btn-sm"
-              disabled={updatePatientMutation.isPending || !isPatientDirty}
-              style={{
-                opacity: !isPatientDirty && !updatePatientMutation.isPending ? 0.5 : 1,
-                cursor: !isPatientDirty && !updatePatientMutation.isPending ? 'not-allowed' : 'pointer',
-              }}
+              className="btn btn-primary btn-md"
+              disabled={updatePatientMutation.isPending}
             >
-              {updatePatientMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-              <span>Save Medical Details</span>
+              {updatePatientMutation.isPending ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Save size={15} />
+              )}
+              <span>Save Medical Profile</span>
             </button>
           </div>
         </form>

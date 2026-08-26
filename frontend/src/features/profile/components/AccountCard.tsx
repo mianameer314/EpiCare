@@ -217,16 +217,25 @@ export function AccountCard({
   return (
     <div className="glass-panel" style={{ padding: 'var(--space-6)' }}>
       <div className="bento-header" style={{ marginBottom: 'var(--space-4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <ShieldCheck size={18} style={{ color: 'var(--color-primary)' }} />
-          <h3>Account Bio & Verification</h3>
+        <div className="profile-section-title-wrap">
+          <div className="profile-section-icon-aura green">
+            <ShieldCheck size={20} />
+          </div>
+          <div>
+            <h3 className="profile-section-title">Account Bio &amp; Verification</h3>
+            <p className="profile-section-subtitle">
+              Manage personal identity, verified credentials, and high-resolution account media.
+            </p>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
           <span
             className="glass-badge"
             style={{
-              color: user?.is_email_verified ? 'var(--color-success)' : 'var(--color-warning)',
+              color: user?.is_email_verified ? '#15803d' : '#b45309',
+              background: user?.is_email_verified ? '#dcfce7' : '#fef3c7',
               fontSize: '11px',
+              fontWeight: 700,
             }}
           >
             {user?.is_email_verified ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
@@ -242,37 +251,9 @@ export function AccountCard({
       )}
 
       {!isEditing ? (
-        <div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Full Legal Name</div>
-              <div id="acc_name" style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>{user?.full_name}</div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Email Address</div>
-              <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Mail size={14} style={{ color: 'var(--color-primary)' }} />
-                <span>{user?.email}</span>
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Contact Phone Number</div>
-              <div id="acc_phone" style={{ fontWeight: 600, fontSize: 'var(--text-sm)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Phone size={14} style={{ color: 'var(--color-primary)' }} />
-                <span>{user?.phone_number || 'Not provided'}</span>
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginBottom: '4px' }}>Platform Role</div>
-              <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                <span className="glass-badge" style={{ fontSize: '11px', textTransform: 'capitalize' }}>
-                  {user?.role.toLowerCase()}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div id="acc_photo" className="account-photo-summary-row">
+        <div className="profile-view-body">
+          {/* Avatar Showcase & Identity Bar */}
+          <div className="account-showcase-bar">
             <button
               type="button"
               className="account-photo-summary-avatar"
@@ -292,28 +273,93 @@ export function AccountCard({
                 (user?.full_name || 'U').charAt(0).toUpperCase()
               )}
             </button>
-            <div className="account-photo-summary-copy">
-              <div className="profile-field-label">Account photo</div>
-              <div className="profile-muted-value">
-                {accountPhotoUrl ? 'Click the image to view it full screen.' : 'No photo uploaded yet.'}
-              </div>
+
+            <div className="account-showcase-info">
+              <h3 className="account-showcase-name">{user?.full_name || 'EpiCare User'}</h3>
+              <p className="account-showcase-role">
+                <span className="platform-role-pill">{user?.role}</span>
+                <span>·</span>
+                <span className="account-photo-hint">
+                  {accountPhotoUrl ? 'Click avatar to view full resolution' : 'No photo uploaded'}
+                </span>
+              </p>
             </div>
+
             <button
               type="button"
               className="btn btn-outline btn-sm"
+              style={{ marginLeft: 'auto' }}
               onClick={() => {
                 setBioForm({ full_name: user?.full_name || '', phone_number: user?.phone_number || '' });
                 setIsEditing(true);
               }}
             >
-              <Camera size={13} /> {accountPhotoUrl ? 'Change photo' : 'Upload photo'}
+              <Camera size={13} />
+              <span>{accountPhotoUrl ? 'Change Photo' : 'Upload Photo'}</span>
             </button>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-4)', borderTop: '1px solid rgba(45, 90, 63, 0.08)', paddingTop: 'var(--space-3)' }}>
+          {/* 4 Bento Stat Tiles */}
+          <div className="profile-sub-block">
+            <h4 className="profile-block-heading">
+              <span>Account Credentials</span>
+            </h4>
+            <div className="profile-bento-grid">
+              <div className="bento-tile">
+                <div className="bento-tile-icon green">
+                  <ShieldCheck size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Legal Name</span>
+                  <div id="acc_name" className="bento-tile-val">
+                    {user?.full_name || 'Not provided'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon blue">
+                  <Mail size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Email Address</span>
+                  <div className="bento-tile-val">
+                    {user?.email}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon amber">
+                  <Phone size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Contact Phone</span>
+                  <div id="acc_phone" className="bento-tile-val">
+                    {user?.phone_number || <span className="unprovided">Not provided</span>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bento-tile">
+                <div className="bento-tile-icon teal">
+                  <ShieldCheck size={16} />
+                </div>
+                <div className="bento-tile-content">
+                  <span className="bento-tile-label">Platform Role</span>
+                  <div className="bento-tile-val">
+                    <span className="role-tag-badge">{user?.role}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Footer */}
+          <div className="profile-card-footer">
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="btn btn-primary btn-md"
               onClick={() => {
                 setBioForm({
                   full_name: user?.full_name || '',
@@ -322,7 +368,7 @@ export function AccountCard({
                 setIsEditing(true);
               }}
             >
-              <Edit3 size={13} />
+              <Edit3 size={15} />
               <span>Edit Account Details</span>
             </button>
           </div>
