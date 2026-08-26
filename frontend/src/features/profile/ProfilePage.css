@@ -32,6 +32,96 @@
 }
 
 /* ==========================================
+   NEUMORPHIC PROFILE NAVIGATION TABS
+   ========================================== */
+.profile-nav-tabs-container {
+  margin-bottom: var(--space-6);
+}
+
+.profile-nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  background: #edf1ee;
+  padding: 8px;
+  border-radius: 18px;
+  box-shadow:
+    inset 3px 3px 7px rgba(160, 175, 165, 0.35),
+    inset -3px -3px 7px #ffffff;
+}
+
+.profile-nav-tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  color: #556b5e;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: left;
+}
+
+.profile-nav-tab-btn:hover {
+  color: #1e3d2b;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.profile-nav-tab-btn.active {
+  background: #ffffff;
+  color: #166534;
+  border-color: rgba(22, 101, 52, 0.15);
+  box-shadow:
+    -4px -4px 10px #ffffff,
+    4px 4px 12px rgba(160, 175, 165, 0.4),
+    0 2px 6px rgba(22, 101, 52, 0.08);
+}
+
+.profile-nav-tab-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f4f1;
+  color: #556b5e;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.profile-nav-tab-btn.active .profile-nav-tab-icon {
+  background: #dcfce7;
+  color: #166534;
+  box-shadow: inset 1px 1px 2px rgba(22, 101, 52, 0.2);
+}
+
+.profile-nav-tab-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-nav-tab-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.profile-nav-tab-sub {
+  font-size: 0.72rem;
+  color: #6b7c72;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.profile-nav-tab-btn.active .profile-nav-tab-sub {
+  color: #15803d;
+  font-weight: 600;
+}
+
+/* ==========================================
    NEUMORPHIC DYNAMIC COMPLETION HERO CARD
    (Warm Amber Clinical Warning Alert Theme)
    ========================================== */
