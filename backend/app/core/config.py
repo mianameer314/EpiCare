@@ -20,8 +20,7 @@ class Settings(BaseSettings):
     # ==========================================================
     DATABASE_URL: str = ""
     TEST_DATABASE_URL: str = "postgresql+asyncpg://epicare:epicare@localhost:5432/epicare_test"
-    # Optional on Railway free tier; leave empty to use local fallbacks.
-    REDIS_URL: str = ""
+    REDIS_URL: str = "redis://localhost:6379"
     REDIS_EEG_QUEUE_KEY: str = "epicare:queue:eeg_analysis"
     REDIS_CANCEL_KEY_PREFIX: str = "epicare:cancel:eeg:"
     REDIS_CONNECT_TIMEOUT_SEC: float = 0.5
