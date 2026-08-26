@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
+import { PhotoModalViewer } from '../../features/profile/components/PhotoModalViewer';
 
 interface PatientAvatarProps {
   patientId?: number;
@@ -8,6 +9,8 @@ interface PatientAvatarProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   showActiveDot?: boolean;
+  clickable?: boolean;
+  onClick?: () => void;
 }
 
 export const PatientAvatar: React.FC<PatientAvatarProps> = ({
@@ -17,9 +20,12 @@ export const PatientAvatar: React.FC<PatientAvatarProps> = ({
   size = 'md',
   className = '',
   showActiveDot = false,
+  clickable = false,
+  onClick,
 }) => {
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
+  const [showLightbox, setShowLightbox] = useState(false);
 
   const initials = name
     .trim()
@@ -64,23 +70,61 @@ export const PatientAvatar: React.FC<PatientAvatarProps> = ({
     };
   }, [patientId, photoUrl]);
 
-  return (
-    <div
-      className={`patient-avatar-wrapper avatar-size-${size} ${className}`}
-      aria-hidden="true"
-    >
-      {blobUrl && !hasError ? (
-        <img
-          src={blobUrl}
-          alt={name}
-          className="patient-avatar-img"
-          onError={() => setHasError(true)}
-        />
-      ) : (
-        <span className="patient-avatar-initials">{initials}</span>
-      )}
+  const isInteractive = Boolean(onClick || (clickable && blobUrl && !hasError));
 
-      {showActiveDot && <span className="avatar-active-dot" />}
-    </div>
+  return (
+    <>
+      <div
+        className={`patient-avatar-wrapper avatar-size-${size} ${isInteractive ? 'is-clickable' : ''} ${className}`}
+        onClick={(e) => {
+          if (onClick) {
+            e.stopPropagation();
+            onClick();
+          } else if (clickable && blobUrl && !hasError) {
+            e.stopPropagation();
+            setShowLightbox(true);
+          }
+        }}
+        role={isInteractive ? 'button' : undefined}
+        tabIndex={isInteractive ? 0 : undefined}
+        onKeyDown={(e) => {
+          if (isInteractive && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            if (onClick) onClick();
+            else if (clickable && blobUrl && !hasError) setShowLightbox(true);
+          }
+        }}
+        title={isInteractive ? `Click to view ${name}'s full profile photo` : undefined}
+      >
+        <div className="patient-avatar-media">
+          {blobUrl && !hasError ? (
+            <img
+              src={blobUrl}
+              alt={name}
+              className="patient-avatar-img"
+              onError={() => setHasError(true)}
+            />
+          ) : (
+            <span className="patient-avatar-initials">{initials}</span>
+          )}
+        </div>
+
+        {showActiveDot && (
+          <div className="avatar-live-pulse-container" title="Active Clinical Focus">
+            <span className="avatar-pulse-radar" />
+            <span className="avatar-active-dot" />
+          </div>
+        )}
+      </div>
+
+      {showLightbox && blobUrl && (
+        <PhotoModalViewer
+          isOpen={showLightbox}
+          photoUrl={blobUrl}
+          onClose={() => setShowLightbox(false)}
+          title={`${name} — Profile Photo`}
+        />
+      )}
+    </>
   );
 };

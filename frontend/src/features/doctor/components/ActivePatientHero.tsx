@@ -36,6 +36,7 @@ export const ActivePatientHero: React.FC<ActivePatientHeroProps> = ({
             photoUrl={patient.patient?.profile_photo_url}
             size="lg"
             className="patient-hero-avatar"
+            clickable={true}
           />
 
           <div className="patient-hero-text">

@@ -708,8 +708,18 @@
   justify-content: center;
   box-shadow: 0 6px 16px rgba(22, 101, 52, 0.25);
   flex-shrink: 0;
-  overflow: hidden;
+  overflow: visible;
   position: relative;
+}
+
+.patient-hero-avatar.is-clickable {
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.patient-hero-avatar.is-clickable:hover {
+  transform: scale(1.06);
+  box-shadow: 0 8px 24px rgba(22, 101, 52, 0.4);
 }
 
 .patient-hero-avatar img.patient-avatar-img,

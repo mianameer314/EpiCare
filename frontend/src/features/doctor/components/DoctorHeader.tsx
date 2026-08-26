@@ -32,6 +32,12 @@ function formatDoctorName(name?: string | null): string {
   return `Dr. ${stripped}`;
 }
 
+function formatPmdc(pmdc?: string | null): string {
+  if (!pmdc) return '';
+  const cleaned = pmdc.replace(/^pmdc[:\-\s]*/i, '').trim();
+  return cleaned ? ` (PMDC: ${cleaned})` : '';
+}
+
 export const DoctorHeader: React.FC<DoctorHeaderProps> = ({
   user,
   isVerified,
@@ -67,7 +73,7 @@ export const DoctorHeader: React.FC<DoctorHeaderProps> = ({
             <p className="doctor-subtitle">
               Welcome, <strong>{formatDoctorName(user?.full_name)}</strong>
               {doctorProfile?.specialty && ` · ${doctorProfile.specialty}`}
-              {doctorProfile?.pmdc_number && ` (PMDC: ${doctorProfile.pmdc_number})`}
+              {doctorProfile?.pmdc_number && formatPmdc(doctorProfile.pmdc_number)}
               {doctorProfile?.hospital_affiliation && ` · ${doctorProfile.hospital_affiliation}`}
             </p>
           </div>
