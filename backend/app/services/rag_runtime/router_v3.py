@@ -81,6 +81,19 @@ PRIVATE_PATTERNS = [
     r"\bprescribed to me\b",
     r"\bwhat am i\b",
     r"\bwhat did i\b",
+    r"\bmy documents?\b",
+    r"\bmy files?\b",
+    r"\bshared with me\b",
+    r"\bshared by\b",
+    r"\buploaded\b",
+    r"\bdoctor shared\b",
+    r"\bdocument\b",
+    r"\bdocuments\b",
+    r"\bpdf\b",
+    r"\blab report\b",
+    r"\bmri scan\b",
+    r"\bmedical record\b",
+    r"\bconsultation note\b",
 ]
 
 KNOWLEDGE_PATTERNS = [

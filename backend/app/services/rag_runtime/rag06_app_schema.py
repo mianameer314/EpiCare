@@ -52,6 +52,11 @@ EXPECTED_SCHEMA = {
     "chat_messages": {
         "id","session_id","user_id","role","content","sources","created_at"
     },
+    "clinical_documents": {
+        "id","patient_id","doctor_id","uploaded_by_user_id","uploaded_by_role",
+        "title","document_type","file_name","file_size_bytes","mime_type",
+        "notes","created_at","updated_at"
+    },
 }
 
 PRIVATE_CONTEXT_DOMAINS = {
@@ -62,6 +67,7 @@ PRIVATE_CONTEXT_DOMAINS = {
     "sleep_logs",
     "trigger_logs",
     "manual_seizure_logs",
+    "clinical_documents",
 }
 
 FORBIDDEN_PRIVATE_CONTEXT_FIELDS = {

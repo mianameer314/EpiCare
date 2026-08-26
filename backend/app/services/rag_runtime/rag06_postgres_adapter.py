@@ -95,8 +95,12 @@ def infer_private_domain(question: str) -> str:
         return "manual_seizure_logs"
 
     # Profile domain
-    if re.search(r"\bprofile\b|\bdiagnos\w*\b|\bdate of birth\b|\bdob\b|\bage\b|\bgender\b|\bcondition\b|\bmy record\b|\babout me\b", q):
+    if re.search(r"\bprofile\b|\bdiagnos\w*\b|\bdate of birth\b|\bdob\b|\bage\b|\bgender\b|\bcondition\b|\babout me\b", q):
         return "profile"
+
+    # Clinical documents domain (medical records, shared PDFs, lab tests, MRI uploads, consultation notes)
+    if re.search(r"\bdoc\w*\b|\bpdf\b|\bfile\w*\b|\bshare\w*\b|\bupload\w*\b|\brecord\w*\b|\blab\w*\b|\bmri\b|\bscan\b|\bconsult\w*\b|\bnote\w*\b|\bprescription record\b", q):
+        return "clinical_documents"
 
     return "unknown"
 
@@ -379,6 +383,41 @@ class ReadOnlyPrivateContextAdapter:
             "count":len(rows),
         }
 
+    async def clinical_documents(self, user_id: int) -> dict:
+        uid = int(user_id)
+        rows = await self._fetch_all(
+            """
+            SELECT
+                cd.id AS document_id,
+                cd.title,
+                cd.document_type,
+                cd.file_name,
+                cd.file_size_bytes,
+                cd.mime_type,
+                cd.notes,
+                cd.uploaded_by_role,
+                cd.created_at AS uploaded_at,
+                p.full_name AS patient_name,
+                d.full_name AS doctor_name,
+                dp.pmdc_number AS doctor_pmdc,
+                u.full_name AS uploaded_by_name
+            FROM clinical_documents cd
+            JOIN users p ON p.id = cd.patient_id
+            JOIN users d ON d.id = cd.doctor_id
+            JOIN users u ON u.id = cd.uploaded_by_user_id
+            LEFT JOIN doctor_profiles dp ON dp.user_id = cd.doctor_id
+            WHERE cd.patient_id = :uid OR cd.doctor_id = :uid
+            ORDER BY cd.created_at DESC
+            LIMIT :limit
+            """,
+            {"uid": uid, "limit": self.max_rows},
+        )
+        return {
+            "requested_domain": "clinical_documents",
+            "data_status": "available" if rows else "missing_data",
+            "documents": rows,
+            "count": len(rows),
+        }
 
     async def latest_session_id(self, user_id: int) -> int | None:
         row = await self._fetch_one(
@@ -475,6 +514,8 @@ class ReadOnlyPrivateContextAdapter:
             result = await self.trigger_logs(user_id)
         elif domain == "manual_seizure_logs":
             result = await self.manual_seizure_logs(user_id)
+        elif domain == "clinical_documents":
+            result = await self.clinical_documents(user_id)
         else:
             result = {
                 "requested_domain":domain,
