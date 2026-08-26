@@ -1022,6 +1022,300 @@
 }
 
 /* Medications Grid */
+/* ── Caretaker Medication KPI Ribbon ── */
+.caretaker-med-metrics-ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.med-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #f8faf9;
+  border: 1px solid var(--color-border-subtle, rgba(45, 90, 63, 0.08));
+  border-radius: var(--radius-lg, 14px);
+}
+
+.kpi-icon-aura {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-icon-aura.green { background: #ecfdf5; color: #047857; }
+.kpi-icon-aura.blue { background: #eff6ff; color: #2563eb; }
+.kpi-icon-aura.amber { background: #fffbeb; color: #d97706; }
+.kpi-icon-aura.teal { background: #f0fdfa; color: #0d9488; }
+
+.kpi-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-muted, #556b5e);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.kpi-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--color-text-main, #1e3d2b);
+  line-height: 1.2;
+}
+
+.kpi-val.green { color: #047857; }
+.kpi-val.blue { color: #2563eb; }
+.kpi-val.amber { color: #d97706; }
+
+.kpi-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--color-text-muted, #556b5e);
+  margin-top: 1px;
+}
+
+/* ── Sub-tabs Navigation ── */
+.caretaker-med-subtabs-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #edf1ee;
+  padding: 5px;
+  border-radius: 12px;
+  box-shadow: inset 1px 1px 4px rgba(160, 175, 165, 0.2), inset -1px -1px 4px #ffffff;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.med-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted, #556b5e);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.med-subtab-btn:hover {
+  color: var(--color-text-main, #1e3d2b);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.med-subtab-btn.active {
+  background: #ffffff;
+  color: #166534;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  font-weight: 700;
+}
+
+.subtab-count-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #166534;
+  background: #dcfce7;
+  padding: 1px 6px;
+  border-radius: 9999px;
+}
+
+/* ── Dosing Windows Grid ── */
+.dosing-windows-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dosing-window-card {
+  background: #f8faf9;
+  border: 1px solid var(--color-border-subtle, rgba(45, 90, 63, 0.08));
+  border-radius: var(--radius-xl, 16px);
+  padding: 18px 20px;
+  transition: all 0.2s ease;
+}
+
+.dosing-window-card.completed {
+  border-color: #bbf7d0;
+  background: #fcfdfc;
+}
+
+.window-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(45, 90, 63, 0.06);
+}
+
+.window-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.window-icon {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 8px;
+}
+
+.window-icon.morning { background: #fef3c7; color: #d97706; }
+.window-icon.afternoon { background: #ffedd5; color: #ea580c; }
+.window-icon.night { background: #ede9fe; color: #7c3aed; }
+
+.window-heading {
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 800;
+  color: var(--color-text-main, #1e3d2b);
+}
+
+.window-time-label {
+  font-size: 0.72rem;
+  color: var(--color-text-muted, #556b5e);
+}
+
+.window-status-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 9999px;
+}
+
+.window-status-pill.taken { background: #dcfce7; color: #166534; }
+.window-status-pill.missed { background: #fee2e2; color: #b91c1c; }
+.window-status-pill.pending { background: #f1f5f9; color: #475569; }
+
+.window-slots-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.no-slot-text {
+  margin: 0;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-muted, #556b5e);
+  font-style: italic;
+}
+
+.slot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.slot-item.taken {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.slot-med-name {
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 700;
+  color: var(--color-text-main, #1e3d2b);
+}
+
+.slot-med-details {
+  font-size: 0.72rem;
+  color: var(--color-text-muted, #556b5e);
+}
+
+.slot-prescriber {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: #047857;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.slot-action-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+.slot-badge.taken {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.slot-badge.missed {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.slot-badge.pending {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.btn-slot-mark {
+  background: #ffffff;
+  color: #047857;
+  border: 1px solid #10b981;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-slot-mark:hover {
+  background: #ecfdf5;
+  border-color: #059669;
+  transform: translateY(-1px);
+}
+
+.btn-slot-mark:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Medications Grid ── */
 .medications-cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -1114,6 +1408,75 @@
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid #e2e8f0;
+}
+
+/* ── Dose History Table ── */
+.med-history-table-wrapper {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.med-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs, 0.75rem);
+}
+
+.med-history-table th {
+  background: #f8faf9;
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 700;
+  color: var(--color-text-muted, #556b5e);
+  border-bottom: 1px solid #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  font-size: 0.7rem;
+}
+
+.med-history-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--color-text-main, #1e3d2b);
+}
+
+.med-history-table tr:last-child td {
+  border-bottom: none;
+}
+
+.log-time-cell {
+  white-space: nowrap;
+}
+
+.log-time-main {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.log-time-sub {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.log-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.log-status-badge.taken { background: #dcfce7; color: #166534; }
+.log-status-badge.missed { background: #fee2e2; color: #b91c1c; }
+.log-status-badge.skipped { background: #fef3c7; color: #92400e; }
+
+.log-notes-cell {
+  color: #64748b;
+  max-width: 250px;
 }
 
 /* Emergency Dispatch Banner */

@@ -221,6 +221,8 @@ async def get_daily_schedule(
                 slot_status = "MISSED"
             elif window_name == "Afternoon" and now_hour >= 18:
                 slot_status = "MISSED"
+            elif window_name == "Night" and now_hour >= 22:
+                slot_status = "MISSED"
             else:
                 slot_status = "PENDING"
 

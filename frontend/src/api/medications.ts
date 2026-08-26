@@ -117,11 +117,19 @@ export const medicationsApi = {
     return apiClient.get<PaginatedMedications>(`/medications${qs ? `?${qs}` : ''}`);
   },
 
-  getDailySchedule: () =>
-    apiClient.get<TodayScheduleSlot[]>('/medications/daily-schedule'),
+  getDailySchedule: (params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.get<TodayScheduleSlot[]>(`/medications/daily-schedule${qs ? `?${qs}` : ''}`);
+  },
 
-  getAdherenceStats: () =>
-    apiClient.get<AdherenceStats>('/medications/adherence-stats'),
+  getAdherenceStats: (params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.get<AdherenceStats>(`/medications/adherence-stats${qs ? `?${qs}` : ''}`);
+  },
 
   createMedication: (data: MedicationCreate, params?: { patient_user_id?: number }) => {
     const sp = new URLSearchParams();
@@ -142,14 +150,23 @@ export const medicationsApi = {
   createSchedule: (medId: number, data: MedicationScheduleCreate) =>
     apiClient.post<MedicationSchedule>(`/medications/${medId}/schedules`, data),
 
-  logMedicationDose: (medId: number, data: { status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string }) =>
-    apiClient.post<MedicationLog>(`/medications/${medId}/log`, data),
+  logMedicationDose: (
+    medId: number,
+    data: { status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string },
+    params?: { patient_user_id?: number }
+  ) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<MedicationLog>(`/medications/${medId}/log${qs ? `?${qs}` : ''}`, data);
+  },
 
-  getLogs: (params?: { skip?: number; limit?: number; status?: string }) => {
+  getLogs: (params?: { skip?: number; limit?: number; status?: string; patient_user_id?: number }) => {
     const sp = new URLSearchParams();
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     if (params?.status) sp.set('status', params.status);
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.get<PaginatedMedicationLogs>(`/medications/logs${qs ? `?${qs}` : ''}`);
   },
