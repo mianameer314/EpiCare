@@ -10,7 +10,7 @@ import { AuthSignalWave } from './components/AuthSignalWave';
 import './AuthPage.css';
 
 export function AuthPage() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode');
   const [isLogin, setIsLogin] = useState(() => mode !== 'register' && mode !== 'signup');
@@ -23,9 +23,13 @@ export function AuthPage() {
     }
   }, [mode]);
 
-  // Already signed in? Skip the login/register page entirely.
-  if (!isLoading && isAuthenticated) {
+  // Already signed in or cached session present? Skip the login/register page entirely.
+  if (isAuthenticated || user) {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  if (isLoading) {
+    return null;
   }
 
   // Accessible switching

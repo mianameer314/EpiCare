@@ -24,11 +24,16 @@ import './styles/marketing-tokens.css';
 import './styles/marketing.css';
 
 export function LandingPage() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
-  // Already signed in? Go straight to the app instead of the marketing page.
-  if (!isLoading && isAuthenticated) {
+  // Already signed in or cached session present? Go straight to the app immediately.
+  if (isAuthenticated || user) {
     return <Navigate to="/dashboard" replace />;
+  }
+
+  // If session is currently being determined, avoid flashing the marketing page
+  if (isLoading) {
+    return null;
   }
 
   return (

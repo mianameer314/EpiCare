@@ -39,8 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const [state, setState] = useState<AuthState>({
     user: initialUser,
-    isAuthenticated: false,
-    isLoading: true,
+    isAuthenticated: Boolean(initialUser),
+    isLoading: Boolean(initialUser),
   });
 
   /* ── Bootstrap & Sync: Validate existing session via HttpOnly cookie ── */
