@@ -25,6 +25,8 @@ from app.core.config import settings  # noqa: E402
 
 # alembic runs synchronously; swap the async driver for the sync one.
 sync_url = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
+if sync_url.startswith("postgres://"):
+    sync_url = sync_url.replace("postgres://", "postgresql://", 1)
 config.set_main_option("sqlalchemy.url", sync_url)
 
 # ---------- Import all models so Base.metadata sees every table ----------

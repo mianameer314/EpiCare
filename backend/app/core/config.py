@@ -189,6 +189,22 @@ class Settings(BaseSettings):
             self.MAIL_PASSWORD = self.MAIL_PASSWORD.strip().strip("'\"")
         if self.MAIL_SERVER:
             self.MAIL_SERVER = self.MAIL_SERVER.strip().strip("'\"")
+        # Clean Database URL: ensure async driver for create_async_engine
+        if self.DATABASE_URL:
+            cleaned_db = self.DATABASE_URL.strip().strip("'\"")
+            if cleaned_db.startswith("postgres://"):
+                cleaned_db = cleaned_db.replace("postgres://", "postgresql+asyncpg://", 1)
+            elif cleaned_db.startswith("postgresql://") and not cleaned_db.startswith("postgresql+asyncpg://"):
+                cleaned_db = cleaned_db.replace("postgresql://", "postgresql+asyncpg://", 1)
+            self.DATABASE_URL = cleaned_db
+
+        if self.TEST_DATABASE_URL:
+            cleaned_test = self.TEST_DATABASE_URL.strip().strip("'\"")
+            if cleaned_test.startswith("postgres://"):
+                cleaned_test = cleaned_test.replace("postgres://", "postgresql+asyncpg://", 1)
+            elif cleaned_test.startswith("postgresql://") and not cleaned_test.startswith("postgresql+asyncpg://"):
+                cleaned_test = cleaned_test.replace("postgresql://", "postgresql+asyncpg://", 1)
+            self.TEST_DATABASE_URL = cleaned_test
 
         return self
 

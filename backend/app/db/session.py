@@ -13,8 +13,19 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
+def _to_async_url(url: str) -> str:
+    if not url:
+        return ""
+    cleaned = url.strip().strip("'\"")
+    if cleaned.startswith("postgres://"):
+        return cleaned.replace("postgres://", "postgresql+asyncpg://", 1)
+    if cleaned.startswith("postgresql://") and not cleaned.startswith("postgresql+asyncpg://"):
+        return cleaned.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return cleaned
+
+
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    _to_async_url(settings.DATABASE_URL),
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
@@ -26,7 +37,7 @@ engine = create_async_engine(
 # Separate engine for tests (Docker-managed Postgres) — NullPool keeps
 # transactional test isolation clean by never reusing stale connections.
 test_engine = create_async_engine(
-    settings.TEST_DATABASE_URL,
+    _to_async_url(settings.TEST_DATABASE_URL),
     pool_pre_ping=True,
     poolclass=NullPool,
     echo=False,
