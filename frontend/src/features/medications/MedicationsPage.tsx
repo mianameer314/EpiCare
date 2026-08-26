@@ -46,6 +46,14 @@ import './MedicationsPage.css';
 
 type MedsTab = 'schedule' | 'prescriptions' | 'history';
 
+function formatDoctorName(name?: string | null): string {
+  if (!name) return 'Specialist Physician';
+  const trimmed = name.trim();
+  // Strip duplicate prefixes like 'Dr. Dr ameer' -> 'Dr. Ameer'
+  const stripped = trimmed.replace(/^(dr\.?\s*)+/i, '');
+  return `Dr. ${stripped}`;
+}
+
 const PRESETS = [
   { name: 'Levetiracetam', brand_name: 'Keppra', generic_name: 'Levetiracetam', dosage: '500mg', frequency: 'Twice daily (BID)', intake_timing: 'After meals with water', notes: 'First-line therapy for focal and generalized seizures.' },
   { name: 'Lamotrigine', brand_name: 'Lamictal', generic_name: 'Lamotrigine', dosage: '100mg', frequency: 'Twice daily (BID)', intake_timing: '12-hour regular interval', notes: 'Maintain strict 12-hour intervals. Report any skin rashes.' },
@@ -444,7 +452,7 @@ export function MedicationsPage() {
                           {slot.prescribed_by_name && (
                             <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
                               <Stethoscope size={10} />
-                              <span>{slot.prescribed_by_name}</span>
+                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
                             </div>
                           )}
                         </div>
@@ -493,7 +501,7 @@ export function MedicationsPage() {
                           {slot.prescribed_by_name && (
                             <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
                               <Stethoscope size={10} />
-                              <span>{slot.prescribed_by_name}</span>
+                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
                             </div>
                           )}
                         </div>
@@ -542,7 +550,7 @@ export function MedicationsPage() {
                           {slot.prescribed_by_name && (
                             <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
                               <Stethoscope size={10} />
-                              <span>{slot.prescribed_by_name}</span>
+                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
                             </div>
                           )}
                         </div>
@@ -683,7 +691,7 @@ export function MedicationsPage() {
                           <div className="rx-detail-row" style={{ color: 'var(--color-primary-dark)', fontWeight: 600 }}>
                             <Stethoscope size={13} style={{ color: 'var(--color-primary)' }} />
                             <span>
-                              {med.prescribed_by_name} {med.prescribed_by_pmdc && `(PMDC: ${med.prescribed_by_pmdc})`}
+                              {formatDoctorName(med.prescribed_by_name)} {med.prescribed_by_pmdc && `(PMDC: ${med.prescribed_by_pmdc})`}
                             </span>
                           </div>
                         ) : (

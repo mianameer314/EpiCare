@@ -67,6 +67,13 @@ class RateLimiter:
 
     async def init(self) -> None:
         """Try to connect to Redis. On failure, record unavailability."""
+        if not self._redis_url:
+            self._redis = None
+            self._using_redis = False
+            self._redis_unavailable = True
+            logger.info("Rate limiter: Redis unconfigured — using in-memory token bucket")
+            return
+
         try:
             import redis.asyncio as aioredis
 
@@ -86,9 +93,10 @@ class RateLimiter:
             self._redis = None
             self._using_redis = False
             self._redis_unavailable = True
-            logger.warning(
+            logger.info(
                 "Rate limiter: Redis unavailable (%s) — using in-memory fallback", exc
             )
+
 
     async def close(self) -> None:
         if self._redis is not None:

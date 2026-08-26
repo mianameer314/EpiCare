@@ -39,14 +39,25 @@ from app.schemas.medication import (
 router = APIRouter(prefix="/medications")
 
 
+import re
+
+
+def _format_doctor_name(full_name: str | None) -> str | None:
+    if not full_name:
+        return None
+    trimmed = full_name.strip()
+    return trimmed if re.match(r"^dr\.?\s+", trimmed, flags=re.IGNORECASE) else f"Dr. {trimmed}"
+
+
 def _format_med_out(med: Medication) -> MedicationOut:
     """Helper to construct MedicationOut with doctor details."""
     prescribed_by_name = None
     prescribed_by_pmdc = None
     if med.prescribed_by_doctor:
-        prescribed_by_name = f"Dr. {med.prescribed_by_doctor.full_name}"
+        prescribed_by_name = _format_doctor_name(med.prescribed_by_doctor.full_name)
         if med.prescribed_by_doctor.doctor_profile:
             prescribed_by_pmdc = med.prescribed_by_doctor.doctor_profile.pmdc_number
+
 
     return MedicationOut(
         id=med.id,
@@ -159,7 +170,7 @@ async def get_daily_schedule(
     for med in medications:
         freq_lower = med.frequency.lower()
         doc_name = (
-            f"Dr. {med.prescribed_by_doctor.full_name}"
+            _format_doctor_name(med.prescribed_by_doctor.full_name)
             if med.prescribed_by_doctor
             else "Self-Reported"
         )

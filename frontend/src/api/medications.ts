@@ -106,12 +106,13 @@ export interface PaginatedMedicationLogs {
 }
 
 export const medicationsApi = {
-  getMedications: (params?: { is_active?: boolean; search?: string; skip?: number; limit?: number }) => {
+  getMedications: (params?: { is_active?: boolean; search?: string; skip?: number; limit?: number; patient_user_id?: number }) => {
     const sp = new URLSearchParams();
     if (params?.is_active !== undefined) sp.set('is_active', String(params.is_active));
     if (params?.search) sp.set('search', params.search);
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.get<PaginatedMedications>(`/medications${qs ? `?${qs}` : ''}`);
   },

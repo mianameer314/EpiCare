@@ -72,12 +72,17 @@ async def process_job(payload: dict[str, Any], semaphore: asyncio.Semaphore) -> 
 
 async def worker_loop() -> None:
     """Main consumer loop polling tasks from Redis."""
+    if not settings.REDIS_URL:
+        logger.info("Redis queue not configured — EEG processing using in-process async worker.")
+        return
+
     logger.info("EpiCare EEG Worker starting (Concurrency: %d, Redis: %s)", WORKER_CONCURRENCY, settings.REDIS_URL)
     
     semaphore = asyncio.Semaphore(WORKER_CONCURRENCY)
     running_tasks: set[asyncio.Task] = set()
 
     # Wait for Redis connection
+    retry_count = 0
     while not _shutdown_event.is_set():
         try:
             client = await get_redis_client()
@@ -86,13 +91,20 @@ async def worker_loop() -> None:
                 break
         except Exception:
             pass
-        logger.warning("Redis broker is currently offline at %s. Retrying in 5 seconds...", settings.REDIS_URL)
+        
+        retry_count += 1
+        if retry_count == 1:
+            logger.info("Redis broker offline at %s — EEG pipeline is active via in-memory fallback.", settings.REDIS_URL)
+        elif retry_count % 12 == 0:  # Log only once every minute
+            logger.debug("Still waiting for Redis at %s...", settings.REDIS_URL)
+        
         await asyncio.sleep(5.0)
 
     if _shutdown_event.is_set():
         return
 
     logger.info("Worker successfully connected to Redis! Listening on queue '%s'", REDIS_EEG_QUEUE_KEY)
+
 
     while not _shutdown_event.is_set():
         try:

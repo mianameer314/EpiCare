@@ -16,11 +16,12 @@ import {
   Lock,
   Activity,
   FileText,
+  Calendar,
 } from 'lucide-react';
 import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import { usersApi } from '../../api/users';
 import { dashboardApi } from '../../api/dashboard';
-import { medicationsApi, type MedicationCreate } from '../../api/medications';
+import { medicationsApi, type Medication, type MedicationCreate } from '../../api/medications';
 import { eegApi, type EegSession } from '../../api/eeg';
 import { EEGAnalysisDetail } from '../eeg/components/EEGAnalysisDetail';
 import { EEGUploadZone } from '../eeg/components/EEGUploadZone';
@@ -38,6 +39,13 @@ import './DoctorWorkspace.css';
    ──────────────────────────────────────────────────── */
 
 const PATIENTS_PER_PAGE = 6;
+
+function formatDoctorName(name?: string | null): string {
+  if (!name) return 'Specialist';
+  const trimmed = name.trim();
+  const stripped = trimmed.replace(/^(dr\.?\s*)+/i, '');
+  return `Dr. ${stripped}`;
+}
 
 export function DoctorWorkspace() {
   const { user } = useAuth();
@@ -93,6 +101,12 @@ export function DoctorWorkspace() {
   const { data: patientEEGs, isLoading: eegsLoading } = useQuery({
     queryKey: ['doctor', 'patient-eegs', targetPatientUserId],
     queryFn: () => eegApi.listSessions({ limit: 20, patient_user_id: targetPatientUserId }),
+    enabled: !!targetPatientUserId,
+  });
+
+  const { data: patientMeds, isLoading: medsLoading } = useQuery({
+    queryKey: ['doctor', 'patient-meds', targetPatientUserId],
+    queryFn: () => medicationsApi.getMedications({ limit: 50, patient_user_id: targetPatientUserId }),
     enabled: !!targetPatientUserId,
   });
 
@@ -176,7 +190,7 @@ export function DoctorWorkspace() {
           </div>
           <div>
             <h1>Neurology Clinical Console</h1>
-            <p>Welcome, Dr. {user?.full_name || 'Specialist'}. Monitor your patient cohort, EEG telemetry, and medical records.</p>
+            <p>Welcome, {formatDoctorName(user?.full_name)}. Monitor your patient cohort, EEG telemetry, and medical records.</p>
           </div>
         </div>
 
@@ -493,6 +507,118 @@ export function DoctorWorkspace() {
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Prescribed AED Regimen & Adherence Records */}
+                  <div className="glass-card" style={{ padding: 'var(--space-6)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(45, 90, 63, 0.1)', color: '#2d5a3f', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Pill size={18} />
+                        </div>
+                        <div>
+                          <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#1e3d2b' }}>
+                            Prescribed AED Regimen &amp; Clinical Records
+                          </h3>
+                          <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: '#6b7c72' }}>
+                            Active antiepileptic therapy and dosing regimens for <strong>{activePatient.patient?.full_name}</strong>.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={() => setPrescribeModalOpen(true)}
+                        disabled={!isVerified}
+                        title={!isVerified ? 'PMDC verification required' : 'Prescribe new medication'}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      >
+                        <PlusCircle size={14} />
+                        <span>Prescribe AED</span>
+                      </button>
+                    </div>
+
+                    {medsLoading ? (
+                      <div style={{ padding: '24px', textAlign: 'center', color: '#6b7c72', fontSize: '0.86rem' }}>
+                        <Loader2 size={20} className="animate-spin" style={{ margin: '0 auto 6px', color: '#2d5a3f' }} />
+                        Loading medication records...
+                      </div>
+                    ) : !patientMeds?.items?.length ? (
+                      <div style={{ padding: '28px 16px', textAlign: 'center', background: '#f8faf9', borderRadius: '12px', border: '1px dashed rgba(45, 90, 63, 0.2)' }}>
+                        <Pill size={28} style={{ color: '#88988e', margin: '0 auto 8px' }} />
+                        <div style={{ fontWeight: 600, color: '#1e3d2b', fontSize: '0.9rem' }}>No Prescriptions on File</div>
+                        <div style={{ fontSize: '0.78rem', color: '#6b7c72', marginTop: '2px' }}>
+                          Click "Prescribe AED" to assign an antiepileptic regimen to {activePatient.patient?.full_name}.
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
+                        {patientMeds.items.map((med: Medication) => (
+                          <div
+                            key={med.id}
+                            style={{
+                              padding: '14px 16px',
+                              background: '#ffffff',
+                              borderRadius: '14px',
+                              border: '1px solid rgba(45, 90, 63, 0.12)',
+                              boxShadow: '0 2px 6px rgba(45, 90, 63, 0.04)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '6px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1e3d2b' }}>
+                                {med.name}
+                              </div>
+                              <span
+                                style={{
+                                  padding: '2px 8px',
+                                  borderRadius: '9999px',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  background: med.is_active ? '#dcfce7' : '#f3f4f6',
+                                  color: med.is_active ? '#166534' : '#6b7280',
+                                }}
+                              >
+                                {med.is_active ? 'Active' : 'Inactive'}
+                              </span>
+                            </div>
+
+                            <div style={{ fontSize: '0.8rem', color: '#2d5a3f', fontWeight: 600 }}>
+                              {med.dosage} · {med.frequency}
+                            </div>
+
+                            <div style={{ fontSize: '0.76rem', color: '#6b7c72', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <Clock size={12} />
+                              <span>{med.intake_timing || 'With water after food'}</span>
+                            </div>
+
+                            <div style={{ fontSize: '0.74rem', color: '#166534', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                              <Stethoscope size={12} />
+                              <span>
+                                {med.prescribed_by_doctor_id === user?.id
+                                  ? `Prescribed by You (${formatDoctorName(user?.full_name)})`
+                                  : med.prescribed_by_name
+                                  ? `Prescribed by ${formatDoctorName(med.prescribed_by_name)}`
+                                  : 'Patient Self-Reported'}
+                              </span>
+                            </div>
+
+                            {med.notes && (
+                              <div style={{ fontSize: '0.74rem', color: '#4a5b51', fontStyle: 'italic', background: '#f8faf9', padding: '6px 8px', borderRadius: '6px', marginTop: '2px' }}>
+                                "{med.notes}"
+                              </div>
+                            )}
+
+                            <div style={{ fontSize: '0.7rem', color: '#88988e', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <Calendar size={11} />
+                              <span>Started: {new Date(med.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               )}

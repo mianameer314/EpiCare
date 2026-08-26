@@ -23,11 +23,16 @@ REDIS_CONNECT_TIMEOUT_SEC = settings.REDIS_CONNECT_TIMEOUT_SEC
 _active_local_tasks: dict[int, asyncio.Task] = {}
 _redis_client: aioredis.Redis | None = None
 _redis_healthy: bool | None = None
+_redis_logged_unavail: bool = False
 
 
 async def get_redis_client() -> aioredis.Redis | None:
     """Obtain or initialize the async Redis client."""
-    global _redis_client, _redis_healthy
+    global _redis_client, _redis_healthy, _redis_logged_unavail
+    if not settings.REDIS_URL:
+        _redis_healthy = False
+        return None
+
     if _redis_client is None:
         try:
             _redis_client = aioredis.from_url(
@@ -36,7 +41,9 @@ async def get_redis_client() -> aioredis.Redis | None:
                 socket_connect_timeout=REDIS_CONNECT_TIMEOUT_SEC,
             )
         except Exception as exc:
-            logger.warning("Redis client initialization failed: %s", exc)
+            if not _redis_logged_unavail:
+                logger.info("Redis broker not available (%s) — using in-process task fallback", exc)
+                _redis_logged_unavail = True
             _redis_client = None
             _redis_healthy = False
             return None
@@ -46,6 +53,9 @@ async def get_redis_client() -> aioredis.Redis | None:
 async def check_redis_health() -> bool:
     """Check if Redis broker is reachable with a strict timeout."""
     global _redis_healthy
+    if not settings.REDIS_URL:
+        _redis_healthy = False
+        return False
     try:
         client = await get_redis_client()
         if client is None:
@@ -57,6 +67,7 @@ async def check_redis_health() -> bool:
     except Exception:
         _redis_healthy = False
         return False
+
 
 
 async def enqueue_analysis_job(session_id: int, user_id: int) -> dict[str, Any]:

@@ -164,6 +164,35 @@ class Settings(BaseSettings):
     # (legacy flag kept for compatibility; scheduler uses SCHEDULER_ENABLED)
 
     @model_validator(mode="after")
+    def normalize_settings(self) -> "Settings":
+        """Clean and normalize environment variable strings."""
+        if self.REDIS_URL:
+            cleaned_redis = self.REDIS_URL.strip().strip("'\"")
+            if cleaned_redis.lower() in ("", "none", "null", "disabled", "false"):
+                self.REDIS_URL = ""
+            elif not any(cleaned_redis.startswith(p) for p in ("redis://", "rediss://", "unix://")):
+                self.REDIS_URL = f"redis://{cleaned_redis}"
+            else:
+                self.REDIS_URL = cleaned_redis
+
+        if self.GMAIL_CLIENT_ID:
+            self.GMAIL_CLIENT_ID = self.GMAIL_CLIENT_ID.strip().strip("'\"")
+        if self.GMAIL_CLIENT_SECRET:
+            self.GMAIL_CLIENT_SECRET = self.GMAIL_CLIENT_SECRET.strip().strip("'\"")
+        if self.GMAIL_REFRESH_TOKEN:
+            self.GMAIL_REFRESH_TOKEN = self.GMAIL_REFRESH_TOKEN.strip().strip("'\"")
+        if self.MAIL_FROM:
+            self.MAIL_FROM = self.MAIL_FROM.strip().strip("'\"")
+        if self.MAIL_USERNAME:
+            self.MAIL_USERNAME = self.MAIL_USERNAME.strip().strip("'\"")
+        if self.MAIL_PASSWORD:
+            self.MAIL_PASSWORD = self.MAIL_PASSWORD.strip().strip("'\"")
+        if self.MAIL_SERVER:
+            self.MAIL_SERVER = self.MAIL_SERVER.strip().strip("'\"")
+
+        return self
+
+    @model_validator(mode="after")
     def validate_production(self) -> "Settings":
         """Fail-secure validation for production environment (Finding 8)."""
         if self.APP_ENV == "production":
@@ -201,3 +230,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

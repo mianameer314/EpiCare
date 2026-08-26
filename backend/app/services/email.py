@@ -31,18 +31,38 @@ TEMPLATE_FOLDER = Path(__file__).parent.parent / "templates" / "email"
 
 async def _get_gmail_access_token() -> str:
     """Exchange the long-lived refresh token for a short-lived access token."""
+    client_id = (settings.GMAIL_CLIENT_ID or "").strip()
+    client_secret = (settings.GMAIL_CLIENT_SECRET or "").strip()
+    refresh_token = (settings.GMAIL_REFRESH_TOKEN or "").strip()
+
+    if not client_id or not client_secret or not refresh_token:
+        raise ValueError("Missing one or more Gmail API credentials (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN)")
+
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.post(
             "https://oauth2.googleapis.com/token",
             data={
-                "client_id": settings.GMAIL_CLIENT_ID,
-                "client_secret": settings.GMAIL_CLIENT_SECRET,
-                "refresh_token": settings.GMAIL_REFRESH_TOKEN,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "refresh_token": refresh_token,
                 "grant_type": "refresh_token",
             },
         )
-        response.raise_for_status()
-        return response.json()["access_token"]
+        if response.status_code != 200:
+            err_body = response.text
+            logger.error(
+                "Gmail OAuth token refresh failed with HTTP %d: %s. "
+                "Check that GMAIL_REFRESH_TOKEN is valid, not expired, and has 'https://www.googleapis.com/auth/gmail.send' scope.",
+                response.status_code,
+                err_body,
+            )
+            response.raise_for_status()
+
+        data = response.json()
+        if "access_token" not in data:
+            logger.error("Gmail OAuth token response missing access_token field: %s", data)
+            raise ValueError(f"No access_token in Google OAuth response: {data}")
+        return data["access_token"]
 
 
 def _render_template(template_name: str, context: dict) -> str:
@@ -58,30 +78,48 @@ async def _send_via_gmail_api(to_email: str, subject: str, html_body: str) -> No
     access_token = await _get_gmail_access_token()
 
     msg = MIMEMultipart("alternative")
-    msg["To"] = to_email
-    msg["From"] = f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>"
+    msg["To"] = to_email.strip()
+    from_addr = (settings.MAIL_FROM or "").strip()
+    from_name = (settings.MAIL_FROM_NAME or "EpiCare").strip()
+    if from_addr:
+        msg["From"] = f"{from_name} <{from_addr}>"
+    else:
+        msg["From"] = f"{from_name}"
     msg["Subject"] = subject
-    msg.attach(MIMEText(html_body, "html"))
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         response = await client.post(
             "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
             json={"raw": raw},
         )
-        response.raise_for_status()
-        logger.info(f"Gmail API: email sent to {to_email} (id={response.json().get('id')})")
+        if response.status_code != 200:
+            err_body = response.text
+            logger.error(
+                "Gmail API message send failed with HTTP %d: %s for recipient %s",
+                response.status_code,
+                err_body,
+                to_email,
+            )
+            response.raise_for_status()
+
+        logger.info(f"Gmail API: email sent successfully to {to_email} (id={response.json().get('id')})")
 
 
 def _use_gmail_api() -> bool:
     """Return True if Gmail API credentials are fully configured."""
     return bool(
-        settings.GMAIL_CLIENT_ID
-        and settings.GMAIL_CLIENT_SECRET
-        and settings.GMAIL_REFRESH_TOKEN
+        (settings.GMAIL_CLIENT_ID or "").strip()
+        and (settings.GMAIL_CLIENT_SECRET or "").strip()
+        and (settings.GMAIL_REFRESH_TOKEN or "").strip()
     )
+
 
 
 # ---------------------------------------------------------------------------
