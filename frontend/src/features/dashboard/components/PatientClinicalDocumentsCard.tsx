@@ -25,6 +25,13 @@ import { Input } from '../../../components/ui/Input';
 import { Select } from '../../../components/ui/Select';
 import '../../doctor/components/ClinicalDocumentsHub.css';
 
+function formatDoctorName(name?: string | null): string {
+  if (!name) return 'Specialist';
+  const trimmed = name.trim();
+  const stripped = trimmed.replace(/^(dr\.?\s*)+/i, '');
+  return `Dr. ${stripped}`;
+}
+
 export function PatientClinicalDocumentsCard() {
   const { user } = useAuth();
   const toast = useToast();
@@ -42,6 +49,7 @@ export function PatientClinicalDocumentsCard() {
   const [formNotes, setFormNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState('');
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
 
   // Fetch Connected Doctors
   const { data: myDoctors = [] } = useQuery({
@@ -49,8 +57,9 @@ export function PatientClinicalDocumentsCard() {
     queryFn: connectionsApi.getPatientDoctors,
   });
 
-  const primaryDoctor = myDoctors.find((d) => d.relationship_status === 'ACTIVE') || myDoctors[0];
-  const connectedDoctorId = primaryDoctor?.doctor?.id;
+  const activeDoctors = myDoctors.filter((d) => d.relationship_status === 'ACTIVE');
+  const primaryDoctor = activeDoctors[0] || myDoctors[0];
+  const connectedDoctorId = Number(selectedDoctorId || primaryDoctor?.doctor?.id);
 
   // Fetch Documents
   const { data: documents = [], isLoading } = useQuery({
@@ -370,7 +379,7 @@ export function PatientClinicalDocumentsCard() {
               className="clinical-doc-modal-card"
             >
               <div className="clinical-doc-modal-header">
-                <h3>Share Document with Dr. {primaryDoctor?.doctor?.full_name || 'Doctor'}</h3>
+                <h3>Share Clinical Document</h3>
                 <button className="clinical-doc-close-btn" onClick={closeModal}>
                   <X size={18} />
                 </button>
@@ -384,6 +393,68 @@ export function PatientClinicalDocumentsCard() {
               )}
 
               <form onSubmit={handleUploadSubmit}>
+                {/* Doctor Recipient Selection */}
+                <div style={{ marginBottom: '14px' }}>
+                  {activeDoctors.length > 1 ? (
+                    <Select
+                      id="patient_dash_doctor_selector"
+                      name="doctor_id"
+                      label="Select Recipient Doctor"
+                      value={selectedDoctorId || String(primaryDoctor?.doctor?.id || activeDoctors[0]?.doctor?.id || '')}
+                      onChange={(val) => setSelectedDoctorId(val)}
+                      options={activeDoctors.map((doc) => ({
+                        value: String(doc.doctor.id),
+                        label: `${formatDoctorName(doc.doctor.full_name)} (${doc.specialty || 'Neurologist'})`,
+                      }))}
+                    />
+                  ) : activeDoctors.length === 1 ? (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        background: 'rgba(56, 161, 105, 0.08)',
+                        border: '1px solid rgba(56, 161, 105, 0.25)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          Recipient Physician
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                          <Stethoscope size={14} style={{ color: 'var(--color-primary)' }} />
+                          <span>{formatDoctorName(activeDoctors[0].doctor.full_name)}</span>
+                          <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--color-text-muted)' }}>
+                            • {activeDoctors[0].specialty || 'Neurologist'}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="glass-badge" style={{ fontSize: '10px', color: 'var(--color-success)' }}>
+                        Connected
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#b91c1c',
+                        fontSize: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <AlertCircle size={15} />
+                      <span>You are not currently connected with a doctor. Connect via Care Network to share files.</span>
+                    </div>
+                  )}
+                </div>
+
                 <div style={{ marginBottom: '12px' }}>
                   <Input
                     id="patient_doc_title"

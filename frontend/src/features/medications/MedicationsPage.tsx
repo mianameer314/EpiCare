@@ -23,6 +23,7 @@ import {
   Activity,
   Award,
   Sparkles,
+  User,
 } from 'lucide-react';
 import {
   medicationsApi,
@@ -46,8 +47,13 @@ import './MedicationsPage.css';
 
 type MedsTab = 'schedule' | 'prescriptions' | 'history';
 
+function isSelfReported(name?: string | null): boolean {
+  if (!name) return true;
+  return /self[- ]?reported|patient|unspecified/i.test(name.trim());
+}
+
 function formatDoctorName(name?: string | null): string {
-  if (!name) return 'Specialist Physician';
+  if (!name || isSelfReported(name)) return 'Self-Reported';
   const trimmed = name.trim();
   // Strip duplicate prefixes like 'Dr. Dr ameer' -> 'Dr. Ameer'
   const stripped = trimmed.replace(/^(dr\.?\s*)+/i, '');
@@ -450,9 +456,29 @@ export function MedicationsPage() {
                             {slot.dosage} · {slot.intake_timing}
                           </div>
                           {slot.prescribed_by_name && (
-                            <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
-                              <Stethoscope size={10} />
-                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                            <div
+                              style={{
+                                fontSize: '10px',
+                                color: isSelfReported(slot.prescribed_by_name)
+                                  ? 'var(--color-text-muted)'
+                                  : 'var(--color-primary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {isSelfReported(slot.prescribed_by_name) ? (
+                                <>
+                                  <User size={10} />
+                                  <span>Self-Reported</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Stethoscope size={10} />
+                                  <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                                </>
+                              )}
                             </div>
                           )}
                         </div>
@@ -499,9 +525,29 @@ export function MedicationsPage() {
                             {slot.dosage} · {slot.intake_timing}
                           </div>
                           {slot.prescribed_by_name && (
-                            <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
-                              <Stethoscope size={10} />
-                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                            <div
+                              style={{
+                                fontSize: '10px',
+                                color: isSelfReported(slot.prescribed_by_name)
+                                  ? 'var(--color-text-muted)'
+                                  : 'var(--color-primary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {isSelfReported(slot.prescribed_by_name) ? (
+                                <>
+                                  <User size={10} />
+                                  <span>Self-Reported</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Stethoscope size={10} />
+                                  <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                                </>
+                              )}
                             </div>
                           )}
                         </div>
@@ -548,9 +594,29 @@ export function MedicationsPage() {
                             {slot.dosage} · {slot.intake_timing}
                           </div>
                           {slot.prescribed_by_name && (
-                            <div style={{ fontSize: '10px', color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
-                              <Stethoscope size={10} />
-                              <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                            <div
+                              style={{
+                                fontSize: '10px',
+                                color: isSelfReported(slot.prescribed_by_name)
+                                  ? 'var(--color-text-muted)'
+                                  : 'var(--color-primary)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {isSelfReported(slot.prescribed_by_name) ? (
+                                <>
+                                  <User size={10} />
+                                  <span>Self-Reported</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Stethoscope size={10} />
+                                  <span>{formatDoctorName(slot.prescribed_by_name)}</span>
+                                </>
+                              )}
                             </div>
                           )}
                         </div>

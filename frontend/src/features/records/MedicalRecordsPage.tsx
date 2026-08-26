@@ -903,22 +903,67 @@ export function MedicalRecordsPage() {
               )}
 
               <form onSubmit={handleUploadSubmit}>
-                {/* Doctor Selection if Multiple Doctors */}
-                {activeDoctors.length > 1 && (
-                  <div style={{ marginBottom: '12px' }}>
+                {/* Doctor Recipient Selection */}
+                <div style={{ marginBottom: '14px' }}>
+                  {activeDoctors.length > 1 ? (
                     <Select
                       id="upload_doctor_selector"
                       name="doctor_id"
-                      label="Share with Doctor"
-                      value={selectedDoctorIdForUpload || String(primaryDoctor?.doctor?.id || '')}
+                      label="Select Recipient Doctor"
+                      value={selectedDoctorIdForUpload || String(primaryDoctor?.doctor?.id || activeDoctors[0]?.doctor?.id || '')}
                       onChange={(val) => setSelectedDoctorIdForUpload(val)}
                       options={activeDoctors.map((doc) => ({
                         value: String(doc.doctor.id),
-                        label: `${formatDoctorName(doc.doctor.full_name)} — ${doc.specialty || 'Neurologist'}`,
+                        label: `${formatDoctorName(doc.doctor.full_name)} (${doc.specialty || 'Neurologist'})`,
                       }))}
                     />
-                  </div>
-                )}
+                  ) : activeDoctors.length === 1 ? (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        background: 'rgba(56, 161, 105, 0.08)',
+                        border: '1px solid rgba(56, 161, 105, 0.25)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          Recipient Physician
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                          <Stethoscope size={14} style={{ color: 'var(--color-primary)' }} />
+                          <span>{formatDoctorName(activeDoctors[0].doctor.full_name)}</span>
+                          <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--color-text-muted)' }}>
+                            • {activeDoctors[0].specialty || 'Neurologist'}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="glass-badge" style={{ fontSize: '10px', color: 'var(--color-success)' }}>
+                        Connected
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#b91c1c',
+                        fontSize: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <AlertCircle size={15} />
+                      <span>You are not currently connected with a doctor. Connect via Care Network to share files.</span>
+                    </div>
+                  )}
+                </div>
 
                 <div style={{ marginBottom: '12px' }}>
                   <Input
