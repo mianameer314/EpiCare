@@ -11,7 +11,6 @@ import {
   ShieldAlert,
   Search,
   CheckCircle2,
-  AlertCircle,
   Loader2,
   Trash2,
   X,
@@ -60,8 +59,6 @@ export function PatientCareNetwork() {
   const [docToDisconnect, setDocToDisconnect] = useState<{ id: number; name: string; action: 'revoke' | 'cancel' | 'remove' } | null>(null);
   const [careToDisconnect, setCareToDisconnect] = useState<{ id: number; name: string } | null>(null);
   const toast = useToast();
-  const [actionSuccess, setActionSuccess] = useState('');
-  const [actionError, setActionError] = useState('');
   const [selectedDoctor, setSelectedDoctor] = useState<DoctorSearchItem | null>(null);
   const [selectedDoctorPhotoUrl, setSelectedDoctorPhotoUrl] = useState<string | null>(null);
   const [selectedDoctorPhotoLoading, setSelectedDoctorPhotoLoading] = useState(false);
@@ -156,7 +153,6 @@ export function PatientCareNetwork() {
   }, [selectedDoctor]);
 
   const openDoctorProfile = (doctor: DoctorSearchItem) => {
-    setActionError('');
     setSelectedDoctor(doctor);
   };
 
@@ -220,15 +216,10 @@ export function PatientCareNetwork() {
   });
 
   const showSuccess = (msg: string) => {
-    setActionSuccess(msg);
-    setActionError('');
     toast.success(msg);
-    setTimeout(() => setActionSuccess(''), 4000);
   };
 
   const showErr = (msg: string) => {
-    setActionError(msg);
-    setActionSuccess('');
     toast.error(msg);
   };
 
@@ -315,34 +306,6 @@ export function PatientCareNetwork() {
           </div>
         </div>
       </div>
-
-      {actionSuccess && (
-        <motion.div
-          initial={{ opacity: 0, y: -5 }}
-          animate={{ opacity: 1, y: 0 }}
-          style={{
-            padding: 'var(--space-3) var(--space-4)',
-            borderRadius: 'var(--radius-lg)',
-            background: 'var(--color-success-bg)',
-            color: 'var(--color-success)',
-            fontSize: 'var(--text-sm)',
-            marginBottom: 'var(--space-6)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 'var(--space-2)',
-          }}
-        >
-          <CheckCircle2 size={16} />
-          <span>{actionSuccess}</span>
-        </motion.div>
-      )}
-
-      {actionError && (
-        <div className="auth-error-banner" style={{ marginBottom: 'var(--space-6)', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-          <AlertCircle size={16} />
-          <span>{actionError}</span>
-        </div>
-      )}
 
       {/* ── Doctors Tab ── */}
       {activeTab === 'doctors' && (
@@ -911,7 +874,7 @@ export function PatientCareNetwork() {
                       id="caretaker_email"
                       type="email"
                       label="Caretaker Account Email"
-                      placeholder="e.g. opsigma089@gmail.com"
+                      placeholder="Enter Email of Caretaker"
                       required
                       value={caretakerEmail}
                       onChange={(e) => setCaretakerEmail(e.target.value)}
