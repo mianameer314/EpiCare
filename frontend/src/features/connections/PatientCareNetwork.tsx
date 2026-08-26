@@ -201,9 +201,37 @@ export function PatientCareNetwork() {
   const proxyToggleMutation = useMutation({
     mutationFn: ({ id, canProxy }: { id: number; canProxy: boolean }) =>
       connectionsApi.updateCaretakerProxy(id, canProxy),
-    onSuccess: () => {
+    onMutate: async ({ id, canProxy }) => {
+      await queryClient.cancelQueries({ queryKey: ['connections', 'patient-caretakers'] });
+      const previousCaretakers = queryClient.getQueryData<PatientCaretakerConnection[]>([
+        'connections',
+        'patient-caretakers',
+      ]);
+      if (previousCaretakers) {
+        queryClient.setQueryData<PatientCaretakerConnection[]>(
+          ['connections', 'patient-caretakers'],
+          previousCaretakers.map((c) =>
+            c.connection_id === id ? { ...c, can_proxy: canProxy } : c
+          )
+        );
+      }
+      return { previousCaretakers };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousCaretakers) {
+        queryClient.setQueryData(['connections', 'patient-caretakers'], context.previousCaretakers);
+      }
+      showErr('Failed to update caretaker proxy permissions.');
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['connections', 'patient-caretakers'] });
-      showSuccess('Caretaker proxy permissions updated.');
+    },
+    onSuccess: (_data, variables) => {
+      showSuccess(
+        variables.canProxy
+          ? 'Caretaker proxy permissions enabled.'
+          : 'Caretaker proxy permissions disabled.'
+      );
     },
   });
 
