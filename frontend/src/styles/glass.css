@@ -118,10 +118,118 @@
 .glass-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(18, 38, 26, 0.45);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  z-index: var(--z-overlay);
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4, 16px);
+  overflow-y: auto;
+}
+
+.glass-modal {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border-subtle, rgba(45, 90, 63, 0.12));
+  border-radius: var(--radius-xl, 20px);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  overflow: hidden;
+  position: relative;
+}
+
+.glass-modal.modal-sm { max-width: 440px; }
+.glass-modal.modal-md { max-width: 560px; }
+.glass-modal.modal-lg { max-width: 720px; }
+
+.modal-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.modal-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ecfdf5;
+  color: #047857;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-title {
+  font-size: var(--text-lg, 1.15rem);
+  font-weight: 800;
+  color: var(--color-text-main, #1e3d2b);
+  margin: 0 0 2px 0;
+}
+
+.modal-subtitle {
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--color-text-muted, #556b5e);
+  margin: 0;
+}
+
+.modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 150ms ease;
+  flex-shrink: 0;
+}
+
+.modal-close-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.modal-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 540px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.modal-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-subtle, rgba(45, 90, 63, 0.08));
 }
 
 /* ── Status Glow Effects ── */

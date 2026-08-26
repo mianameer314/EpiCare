@@ -74,7 +74,7 @@ export function AppShell() {
 
   const userRole = user?.role?.toUpperCase();
   const isChatRoute = location.pathname === '/chat';
-  const hasSidebar = (userRole === 'PATIENT' || userRole === 'DOCTOR') && !isChatRoute;
+  const hasSidebar = (userRole === 'PATIENT' || userRole === 'DOCTOR' || userRole === 'CARETAKER') && !isChatRoute;
 
   // Doctor Patients Cohort Query
   const { data: doctorPatients = [], isLoading: doctorPatientsLoading } = useQuery({
@@ -83,20 +83,30 @@ export function AppShell() {
     enabled: userRole === 'DOCTOR',
   });
 
+  // Caretaker Patients Cohort Query
+  const { data: caretakerPatients = [], isLoading: caretakerPatientsLoading } = useQuery({
+    queryKey: ['caretaker', 'patients'],
+    queryFn: connectionsApi.getCaretakerPatients,
+    enabled: userRole === 'CARETAKER',
+  });
+
+  const cohortPatients = userRole === 'DOCTOR' ? doctorPatients : userRole === 'CARETAKER' ? caretakerPatients : [];
+  const cohortLoading = userRole === 'DOCTOR' ? doctorPatientsLoading : caretakerPatientsLoading;
+
   const filteredDoctorPatients = useMemo(() => {
-    if (!doctorSearchQuery.trim()) return doctorPatients;
+    if (!doctorSearchQuery.trim()) return cohortPatients;
     const q = doctorSearchQuery.toLowerCase();
-    return doctorPatients.filter((p: ConnectedPatient) => {
+    return cohortPatients.filter((p: ConnectedPatient) => {
       const name = p.patient?.full_name?.toLowerCase() || '';
       const email = p.patient?.email?.toLowerCase() || '';
       return name.includes(q) || email.includes(q);
     });
-  }, [doctorPatients, doctorSearchQuery]);
+  }, [cohortPatients, doctorSearchQuery]);
 
   const activePatientId =
     searchParams.get('patient_id')
       ? Number(searchParams.get('patient_id'))
-      : (doctorPatients[0]?.patient?.id ?? null);
+      : (cohortPatients[0]?.patient?.id ?? null);
 
   // Auto-collapse the sidebar when visiting the profile page, and expand it elsewhere
   useEffect(() => {
@@ -236,32 +246,32 @@ export function AppShell() {
 
           {/* ── Navigation Links ── */}
           <nav className="sidebar-nav">
-            {userRole === 'DOCTOR' ? (
+            {userRole === 'DOCTOR' || userRole === 'CARETAKER' ? (
               <div className="sidebar-doctor-cohort-nav">
                 <div className="nav-section-label">
                   {!sidebarCollapsed ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Users size={13} style={{ color: 'var(--color-primary)' }} />
-                        <span>Patient Cohort</span>
+                        <span>{userRole === 'DOCTOR' ? 'Patient Cohort' : 'Assigned Patients'}</span>
                       </span>
-                      <span className="sidebar-count-badge">{doctorPatients.length}</span>
+                      <span className="sidebar-count-badge">{cohortPatients.length}</span>
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'center' }} title={`Patient Cohort (${doctorPatients.length})`}>
+                    <div style={{ textAlign: 'center' }} title={`${userRole === 'DOCTOR' ? 'Patient Cohort' : 'Assigned Patients'} (${cohortPatients.length})`}>
                       <Users size={16} />
                     </div>
                   )}
                 </div>
 
                 {/* Cohort Search (if expanded and has patients) */}
-                {!sidebarCollapsed && doctorPatients.length > 0 && (
+                {!sidebarCollapsed && cohortPatients.length > 0 && (
                   <div className="sidebar-cohort-search-wrap">
                     <Search size={13} className="sidebar-search-icon" />
                     <input
                       type="text"
                       className="sidebar-cohort-search-input"
-                      placeholder="Search cohort..."
+                      placeholder={userRole === 'DOCTOR' ? 'Search cohort...' : 'Search patients...'}
                       value={doctorSearchQuery}
                       onChange={(e) => setDoctorSearchQuery(e.target.value)}
                       aria-label="Search patient cohort"
@@ -281,7 +291,7 @@ export function AppShell() {
 
                 {/* Patient Cohort Items */}
                 <div className="sidebar-doctor-patient-list">
-                  {doctorPatientsLoading ? (
+                  {cohortLoading ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '6px' }}>
                       {[1, 2, 3].map((i) => (
                         <div key={i} className="skeleton" style={{ height: '42px', borderRadius: '12px' }} />
@@ -303,7 +313,7 @@ export function AppShell() {
                           onClick={() => {
                             navigate(`/dashboard?patient_id=${p.patient?.id}`);
                           }}
-                          title={sidebarCollapsed ? `${p.patient?.full_name} (${p.patient?.email})` : undefined}
+                          title={sidebarCollapsed ? `${p.patient?.full_name} (${p.can_proxy ? 'Proxy Write' : 'Read-Only'})` : undefined}
                         >
                           {isSelected && (
                             <motion.div
@@ -323,7 +333,13 @@ export function AppShell() {
                           {!sidebarCollapsed && (
                             <div className="sidebar-patient-text">
                               <span className="sidebar-patient-name">{p.patient?.full_name}</span>
-                              <span className="sidebar-patient-sub">{p.patient?.email}</span>
+                              <span className="sidebar-patient-sub">
+                                {userRole === 'CARETAKER'
+                                  ? p.can_proxy
+                                    ? 'Proxy Write Access'
+                                    : 'Read-Only View'
+                                  : p.patient?.email}
+                              </span>
                             </div>
                           )}
                         </button>
@@ -431,12 +447,12 @@ export function AppShell() {
                     onClick={() => safeNavigate('/chat')}
                     title="Open AI Medical Assistant"
                   >
-                    <Bot size={15} className="ai-sparkle-icon" />
+                    <Bot size={15} />
                     <span className="ai-btn-text">AI Assistant</span>
                   </button>
 
-                  {/* Quick Emergency SOS Button (Patients & Caretakers) */}
-                  {(user?.role === 'PATIENT' || user?.role === 'CARETAKER') && (
+                  {/* Quick Emergency SOS Button (Patients only) */}
+                  {user?.role === 'PATIENT' && (
                     <button
                       className="topbar-sos-btn"
                       onClick={() => safeNavigate('/emergency')}
@@ -507,13 +523,13 @@ export function AppShell() {
                       onClick={() => safeNavigate('/chat')}
                       title="Open AI Medical Assistant"
                     >
-                      <Bot size={15} className="ai-sparkle-icon" />
+                      <Bot size={15} />
                       <span className="ai-btn-text">AI Assistant</span>
                     </button>
                   )}
 
-                  {/* Quick Emergency SOS Button (Patients & Caretakers) */}
-                  {(user?.role === 'PATIENT' || user?.role === 'CARETAKER') && (
+                  {/* Quick Emergency SOS Button (Patients only) */}
+                  {user?.role === 'PATIENT' && (
                     <button
                       className="topbar-sos-btn"
                       onClick={() => safeNavigate('/emergency')}

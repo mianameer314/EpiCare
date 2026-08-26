@@ -35,11 +35,12 @@ export interface PaginatedSeizureLogs {
 }
 
 export const seizuresApi = {
-  getManualLogs: async (params?: { skip?: number; limit?: number }): Promise<ManualSeizureLog[]> => {
+  getManualLogs: async (params?: { skip?: number; limit?: number; patient_user_id?: number }): Promise<ManualSeizureLog[]> => {
     try {
       const sp = new URLSearchParams();
       if (params?.skip !== undefined) sp.set('skip', String(params.skip));
       if (params?.limit !== undefined) sp.set('limit', String(params.limit));
+      if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
       const qs = sp.toString();
       const res = await apiClient.get<any>(`/seizures/manual${qs ? `?${qs}` : ''}`);
       if (Array.isArray(res)) return res;

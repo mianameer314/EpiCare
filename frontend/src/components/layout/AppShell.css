@@ -329,19 +329,7 @@
   color: #ffffff;
 }
 
-.ai-sparkle-icon {
-  color: var(--color-primary);
-  animation: sparkle-glow 3s infinite ease-in-out;
-}
 
-.topbar-ai-btn.active-back .ai-sparkle-icon {
-  color: #ffffff;
-}
-
-@keyframes sparkle-glow {
-  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
-  50% { transform: scale(1.15) rotate(15deg); opacity: 1; }
-}
 
 /* ── Quick Emergency SOS Button — Crimson Flare Capsule ── */
 .topbar-sos-btn {
