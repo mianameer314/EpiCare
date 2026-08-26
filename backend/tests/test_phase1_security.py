@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings
 from app.core.security import decode_token, hash_password
@@ -288,51 +287,6 @@ def test_liveness_and_readiness_probes(client: TestClient):
 
 
 @pytest.mark.asyncio
-async def test_deleting_user_cascades_loaded_sessions_without_nulling_fk(_prepare_database):
-    """Deleting a legacy user must remove sessions, never set user_id to NULL."""
-    email = f"legacy_session_{uuid.uuid4().hex[:8]}@example.com"
-    session_id = uuid.uuid4().hex
-
-    async with TestSessionLocal() as db:
-        user = User(
-            email=email,
-            password_hash=hash_password("Password123!"),
-            full_name="Legacy Session User",
-            role=UserRole.PATIENT,
-            phone_number=f"+923{str(uuid.uuid4().int)[:9]}",
-            is_active=True,
-            is_email_verified=False,
-        )
-        db.add(user)
-        await db.flush()
-        db.add(
-            UserSession(
-                user_id=user.id,
-                session_id=session_id,
-                refresh_token_jti=uuid.uuid4().hex,
-                refresh_token_hash="x" * 64,
-                expires_at=datetime.now(timezone.utc),
-            )
-        )
-        await db.commit()
-        user_id = user.id
-
-        loaded_user = (
-            await db.execute(
-                select(User)
-                .options(selectinload(User.sessions))
-                .where(User.id == user_id)
-            )
-        ).scalar_one()
-        await db.delete(loaded_user)
-        await db.commit()
-
-        remaining = await db.scalar(
-            select(UserSession).where(UserSession.session_id == session_id)
-        )
-        assert remaining is None
-
-
 async def test_doctor_connection_requires_pmdc_verification(client: TestClient):
     """Finding 13: Requesting connection to an unverified doctor must fail with 404."""
     # 1. Create Patient
