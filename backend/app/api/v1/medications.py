@@ -152,18 +152,24 @@ async def get_daily_schedule(
     )
     medications = meds_res.scalars().all()
 
-    # Fetch today's logs for this user
+    # Fetch today's logs for this user, ordered by taken_at ascending
     today_start = datetime.combine(date.today(), time.min)
     today_end = datetime.combine(date.today(), time.max)
     logs_res = await db.execute(
-        select(MedicationLog).where(
+        select(MedicationLog)
+        .where(
             MedicationLog.user_id == target_user_id,
             MedicationLog.taken_at >= today_start,
             MedicationLog.taken_at <= today_end,
         )
+        .order_by(MedicationLog.taken_at.asc())
     )
     today_logs = logs_res.scalars().all()
-    logged_med_ids = {l.medication_id: l for l in today_logs}
+    # Group taken logs by medication_id
+    med_logs_map: dict[int, list[MedicationLog]] = {}
+    for l in today_logs:
+        if l.status == "TAKEN":
+            med_logs_map.setdefault(l.medication_id, []).append(l)
 
     slots: List[TodayScheduleSlotOut] = []
 
@@ -199,13 +205,25 @@ async def get_daily_schedule(
                 ("Night", "08:00 PM", "night"),
             ]
 
-        # Check if logged today
-        is_logged = med.id in logged_med_ids
-        log_entry = logged_med_ids.get(med.id)
+        # Get logs recorded for this medication today
+        taken_logs = med_logs_map.get(med.id, [])
+        now_hour = datetime.now().hour
 
-        for window_name, time_str, slot_key in dosing_windows:
+        for idx, (window_name, time_str, slot_key) in enumerate(dosing_windows):
             slot_id = f"slot-{med.id}-{slot_key}"
-            slot_status = "TAKEN" if is_logged else "PENDING"
+            # If taken_logs has at least idx + 1 entries, this specific window was taken
+            is_slot_taken = idx < len(taken_logs)
+            log_entry = taken_logs[idx] if is_slot_taken else None
+
+            if is_slot_taken:
+                slot_status = "TAKEN"
+            elif window_name == "Morning" and now_hour >= 12:
+                slot_status = "MISSED"
+            elif window_name == "Afternoon" and now_hour >= 18:
+                slot_status = "MISSED"
+            else:
+                slot_status = "PENDING"
+
             slots.append(
                 TodayScheduleSlotOut(
                     slot_id=slot_id,

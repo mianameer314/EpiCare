@@ -176,6 +176,110 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  position: relative;
+  overflow: hidden;
+  transition: all var(--transition-normal);
+}
+
+/* ── Active / Upcoming Due Horizon Bar & Glow ── */
+.dosing-slot-card.is-active-window {
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 12px 28px -6px rgba(16, 185, 129, 0.16), 0 0 16px rgba(16, 185, 129, 0.08);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.04) 0%, rgba(255, 255, 255, 0.7) 100%);
+}
+
+.dosing-slot-card.is-active-window::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #10b981, #059669, #34d399, #10b981);
+  background-size: 200% 100%;
+  animation: horizon-shimmer 3s ease infinite;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+@keyframes horizon-shimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.dosing-slot-card.is-missed-window {
+  border-color: rgba(220, 38, 38, 0.25);
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.02) 0%, rgba(255, 255, 255, 0.7) 100%);
+}
+
+.dosing-slot-card.is-completed-window {
+  border-color: rgba(56, 161, 105, 0.2);
+  opacity: 0.92;
+}
+
+.active-window-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.pulsing-radar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #10b981;
+  position: relative;
+  display: inline-block;
+}
+
+.pulsing-radar-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.4);
+  animation: radar-ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes radar-ping {
+  75%, 100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+.active-window-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+  color: #047857;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.missed-window-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.06);
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .dosing-slot-header {
@@ -226,6 +330,17 @@
   transition: all var(--transition-fast);
 }
 
+.slot-med-item.is-missed {
+  border-color: rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.02);
+}
+
+.slot-med-item.is-taken {
+  border-color: rgba(56, 161, 105, 0.2);
+  background: rgba(56, 161, 105, 0.02);
+  opacity: 0.88;
+}
+
 .slot-med-item:hover {
   background: var(--color-surface-hover);
   border-color: var(--color-primary-light);
@@ -247,6 +362,19 @@
   padding: 5px 12px;
   white-space: nowrap;
   gap: 4px;
+}
+
+.late-intake-btn {
+  font-size: 11px;
+  padding: 4px 10px;
+  color: #b91c1c;
+  border-color: rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.04);
+}
+
+.late-intake-btn:hover {
+  background: rgba(220, 38, 38, 0.1);
+  color: #991b1b;
 }
 
 /* ── Prescriptions Search Bar ── */
