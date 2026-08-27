@@ -29,8 +29,18 @@ engine = create_async_engine(
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
-    pool_timeout=30,
-    pool_recycle=1800,
+    pool_timeout=45,
+    pool_recycle=900,
+    connect_args={
+        "timeout": 60,
+        "command_timeout": 60,
+        "server_settings": {
+            "application_name": "epicare_backend",
+            "tcp_keepalives_idle": "60",
+            "tcp_keepalives_interval": "10",
+            "tcp_keepalives_count": "5",
+        },
+    },
     echo=False,
 )
 

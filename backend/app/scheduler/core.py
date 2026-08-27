@@ -129,6 +129,7 @@ class AppScheduler:
             replace_existing=True,
             coalesce=True,
             max_instances=1,
+            misfire_grace_time=120,
         )
         self.scheduler.add_job(
             missed_med_detection_job,
@@ -137,6 +138,7 @@ class AppScheduler:
             replace_existing=True,
             coalesce=True,
             max_instances=1,
+            misfire_grace_time=300,
         )
         self.scheduler.add_job(
             daily_recommendation_generation_job,
@@ -145,6 +147,7 @@ class AppScheduler:
             replace_existing=True,
             coalesce=True,
             max_instances=1,
+            misfire_grace_time=300,
         )
 
     async def refresh_state(self) -> SchedulerState:
@@ -259,13 +262,16 @@ async def medication_reminder_job() -> None:
     """Send pending medication reminders with distributed advisory locking & deduplication."""
     from app.db.session import SessionLocal
 
-    async with SessionLocal() as db:
-        await run_with_advisory_lock(
-            db,
-            LOCK_MEDICATION_REMINDERS,
-            "medication_reminder_job",
-            _execute_medication_reminders,
-        )
+    try:
+        async with SessionLocal() as db:
+            await run_with_advisory_lock(
+                db,
+                LOCK_MEDICATION_REMINDERS,
+                "medication_reminder_job",
+                _execute_medication_reminders,
+            )
+    except Exception as e:
+        logger.warning(f"Transient error in medication_reminder_job (will retry next tick): {e}")
 
 
 async def _execute_missed_med_detection(db: AsyncSession) -> None:
