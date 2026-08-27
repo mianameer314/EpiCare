@@ -1134,6 +1134,13 @@
   padding: 4px;
   border-radius: var(--radius-full);
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lifestyle-history-filter-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .lifestyle-filter-pill {
@@ -1244,6 +1251,12 @@
   .lifestyle-tab-switcher {
     width: 100%;
     overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lifestyle-tab-switcher::-webkit-scrollbar {
+    display: none;
   }
   .lifestyle-tab-btn {
     flex: 1;

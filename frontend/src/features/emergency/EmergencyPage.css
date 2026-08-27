@@ -280,6 +280,13 @@
   border: 1px solid rgba(45, 90, 63, 0.1);
   border-radius: var(--radius-xl);
   background: #ffffff;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sos-table-wrapper::-webkit-scrollbar {
+  display: none;
 }
 
 .sos-telemetry-table {

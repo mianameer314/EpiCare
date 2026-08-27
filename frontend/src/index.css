@@ -120,7 +120,7 @@ code {
 }
 
 /* 
-  Scrollbar (dark/light aware) 
+  Scrollbar (dark/light aware vertical scrollbars) 
 */
 ::-webkit-scrollbar {
   width: 6px;
@@ -138,6 +138,42 @@ code {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-muted);
+}
+
+/* 
+  Universal Invisible Horizontal Scrollbars:
+  Hides default browser scrollbars on all horizontal tab switchers, pills, and chips
+  while fully preserving native touch gestures, trackpads, and mouse-wheel scrolling.
+*/
+.no-scrollbar,
+.hide-scrollbar,
+.horizontal-scroll-smooth,
+.meds-tab-switcher,
+.lifestyle-tab-switcher,
+.lifestyle-history-filter-pills,
+.clinical-docs-tabs,
+.topic-chips-scroll,
+.patient-workspace-nav,
+.caretaker-med-subtabs-nav,
+.sos-table-wrapper {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+.no-scrollbar::-webkit-scrollbar,
+.hide-scrollbar::-webkit-scrollbar,
+.horizontal-scroll-smooth::-webkit-scrollbar,
+.meds-tab-switcher::-webkit-scrollbar,
+.lifestyle-tab-switcher::-webkit-scrollbar,
+.lifestyle-history-filter-pills::-webkit-scrollbar,
+.clinical-docs-tabs::-webkit-scrollbar,
+.topic-chips-scroll::-webkit-scrollbar,
+.patient-workspace-nav::-webkit-scrollbar,
+.caretaker-med-subtabs-nav::-webkit-scrollbar,
+.sos-table-wrapper::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* 

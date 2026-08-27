@@ -606,5 +606,18 @@
   .meds-tab-switcher {
     width: 100%;
     overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .meds-tab-switcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .meds-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }

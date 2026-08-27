@@ -516,6 +516,13 @@
   margin-top: 20px;
   overflow-x: auto;
   flex-wrap: wrap;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.patient-workspace-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .patient-nav-tab {
@@ -1093,6 +1100,13 @@
   box-shadow: inset 1px 1px 4px rgba(160, 175, 165, 0.2), inset -1px -1px 4px #ffffff;
   margin-bottom: 20px;
   overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.caretaker-med-subtabs-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .med-subtab-btn {
