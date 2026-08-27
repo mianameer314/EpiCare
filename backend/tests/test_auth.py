@@ -219,6 +219,28 @@ def test_me_returns_profile(client: TestClient) -> None:
     assert response.json()["email"] == "me@example.com"
 
 
+def test_patch_me_allows_local_phone_number(client: TestClient) -> None:
+    _register(client, "patchme@example.com")
+    _verify_email("patchme@example.com")
+
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "patchme@example.com", "password": "supersecret123"},
+    )
+    token = login.json()["access_token"]
+
+    # Update with domestic Pakistani phone format starting with 0
+    patch_res = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"full_name": "Mian Ameer", "phone_number": "0300111111"},
+    )
+    assert patch_res.status_code == 200
+    data = patch_res.json()
+    assert data["full_name"] == "Mian Ameer"
+    assert data["phone_number"] == "0300111111"
+
+
 def test_me_requires_auth(client: TestClient) -> None:
     response = client.get("/api/v1/auth/me")
     assert response.status_code in (401, 403)
