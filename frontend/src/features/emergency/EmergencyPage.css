@@ -612,16 +612,45 @@
 }
 
 @media (max-width: 768px) {
+  .emergency-page {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  .sos-hero-content {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 16px !important;
+  }
+
+  .sos-text-block {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .sos-trigger-card {
+    padding: 20px 16px !important;
+  }
+
+  .sos-big-btn {
+    width: 150px !important;
+    height: 150px !important;
+  }
+
   .emergency-grid {
     grid-template-columns: 1fr;
   }
+
   .sos-filters-bar {
     flex-direction: column;
     align-items: stretch;
   }
+
   .sos-search-wrap {
     min-width: 100%;
   }
+
   .incident-grid-2col {
     grid-template-columns: 1fr;
   }
