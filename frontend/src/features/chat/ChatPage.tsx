@@ -426,6 +426,20 @@ export function ChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
+  // Dynamic vertical auto-expansion for input textarea (no scrollbar until max-height)
+  useEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = 'auto';
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const maxHeight = isMobile ? 110 : 160;
+    const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+
+    textarea.style.height = `${newHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [input]);
+
   const handleSelectSession = (sessionId: number) => {
     if (activeSessionId === sessionId) return;
     setActiveSessionId(sessionId);
@@ -633,6 +647,19 @@ export function ChatPage() {
 
   return (
     <div className="chat-page-layout">
+      {/* ── Mobile Sidebar Backdrop Overlay ── */}
+      <AnimatePresence>
+        {isSidebarOpen && (
+          <motion.div
+            className="chat-sidebar-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsSidebarOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
       {/* ── Collapsible Sessions Sidebar (Drawer) ── */}
       <div className={`chat-sessions-sidebar ${isSidebarOpen ? 'open' : 'collapsed'}`}>
         <div className="sidebar-top-header">
@@ -645,6 +672,7 @@ export function ChatPage() {
               className="sidebar-toggle-btn"
               onClick={() => setIsSidebarOpen(false)}
               title="Collapse sidebar"
+              aria-label="Collapse past discussions sidebar"
             >
               <PanelLeft size={15} />
             </button>
@@ -721,39 +749,47 @@ export function ChatPage() {
       <div className="chat-main-area">
         {/* ── Top Header ── */}
         <div className="chat-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-            {!isSidebarOpen && (
-              <button
-                className="btn btn-ghost btn-sm open-sidebar-btn"
-                onClick={() => setIsSidebarOpen(true)}
-                title="Open past discussions"
-              >
-                <PanelLeft size={16} />
-                <span>Discussions</span>
-              </button>
-            )}
-            <div className="chat-bot-avatar-aura">
-              <Bot size={24} />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <h1>EpiCare Clinical AI Assistant</h1>
-                <span className="glass-badge chat-status-badge">
-                  <span className="live-dot" /> Online
-                </span>
+          <div className="chat-header-left">
+            <button
+              className="btn btn-ghost btn-sm open-sidebar-btn"
+              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+              title="Open past discussions"
+              aria-label="Past discussions"
+            >
+              <PanelLeft size={16} />
+              <span className="btn-text">Discussions</span>
+            </button>
+
+            <div className="chat-bot-info-cluster">
+              <div className="chat-bot-avatar-aura">
+                <Bot size={22} />
               </div>
-              <p>Neurology Q&A, medication schedules, and epilepsy first-aid guidelines.</p>
+              <div className="chat-bot-text-meta">
+                <div className="chat-title-status-row">
+                  <h1 className="chat-main-title">
+                    <span className="title-desktop">EpiCare Clinical AI Assistant</span>
+                    <span className="title-mobile">Clinical AI</span>
+                  </h1>
+                  <span className="glass-badge chat-status-badge">
+                    <span className="live-dot" /> <span className="status-text">Online</span>
+                  </span>
+                </div>
+                <p className="chat-sub-description">
+                  Neurology Q&A, medication schedules, and epilepsy first-aid guidelines.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+          <div className="chat-header-right">
             <button
               className="btn btn-outline btn-sm reset-chat-btn"
               onClick={handleNewSession}
               title="Start a fresh conversation"
+              aria-label="New discussion session"
             >
-              <Plus size={14} />
-              <span>New Session</span>
+              <Plus size={15} />
+              <span className="btn-text">New Session</span>
             </button>
           </div>
         </div>
@@ -782,8 +818,8 @@ export function ChatPage() {
         <div className="chat-container">
           {/* Medical Reassurance Banner */}
           <div className="chat-disclaimer-card">
-            <ShieldCheck size={16} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
-            <span>
+            <ShieldCheck size={14} className="disclaimer-icon" style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+            <span className="disclaimer-text">
               Responses are verified against clinical epilepsy literature. In an acute medical emergency, trigger your <strong>Emergency SOS</strong> or call <strong>1122</strong>.
             </span>
           </div>
