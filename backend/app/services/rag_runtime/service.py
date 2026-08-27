@@ -449,20 +449,23 @@ class EpiCareRAGRuntime:
         except Exception as e:
             logger.warning(f"[RAG] Retriever search error: {e}")
 
-        source_cards = build_pipeline_source_cards(
-            evidence_review,
-            self.registry,
-            max_unique_sources=int(getattr(settings, "RAG_MAX_USER_VISIBLE_SOURCES", 3)),
-        )
-
-        if not source_cards:
-            source_cards = self._default_curated_sources(effective_question)
+        if route == "private_sql":
+            source_cards = []
         else:
-            evidence_by_source = {str(item.get("source_id")): item for item in evidence_review}
-            for card in source_cards:
-                card["snippet"] = _snippet(
-                    evidence_by_source.get(str(card.get("source_id")), {}).get("text", "")
-                )
+            source_cards = build_pipeline_source_cards(
+                evidence_review,
+                self.registry,
+                max_unique_sources=int(getattr(settings, "RAG_MAX_USER_VISIBLE_SOURCES", 3)),
+            )
+
+            if not source_cards and route == "global_rag":
+                source_cards = self._default_curated_sources(effective_question)
+            elif source_cards:
+                evidence_by_source = {str(item.get("source_id")): item for item in evidence_review}
+                for card in source_cards:
+                    card["snippet"] = _snippet(
+                        evidence_by_source.get(str(card.get("source_id")), {}).get("text", "")
+                    )
 
         try:
             llm = self._get_llm()
@@ -527,7 +530,10 @@ class EpiCareRAGRuntime:
 
             if answer_text and len(answer_text.strip()) > 5:
                 is_clarification = abstain_flag or _is_clarification_or_non_evidence(answer_text)
-                final_sources = [] if is_clarification else source_cards
+                if route == "private_sql" or is_clarification:
+                    final_sources = []
+                else:
+                    final_sources = source_cards
                 return {
                     "answer": answer_text.strip(),
                     "sources": final_sources,
