@@ -47,13 +47,23 @@ class FrozenMiniLMRetriever:
             raise RuntimeError(
                 f"Frozen chunk/embedding mismatch: {len(self.chunks)} vs {len(self.embeddings)}"
             )
+        self._query_cache: dict[str, np.ndarray] = {}
 
-    def _raw_search(self, query: str, top_k: int) -> list[FrozenHit]:
+    def _encode_query(self, query: str) -> np.ndarray:
+        if query in self._query_cache:
+            return self._query_cache[query]
         q = self.model.encode(
             [query],
             normalize_embeddings=True,
             convert_to_numpy=True,
         )[0]
+        if len(self._query_cache) > 256:
+            self._query_cache.clear()
+        self._query_cache[query] = q
+        return q
+
+    def _raw_search(self, query: str, top_k: int) -> list[FrozenHit]:
+        q = self._encode_query(query)
         scores = self.embeddings @ q
         order = np.argsort(scores)[::-1][:top_k]
 

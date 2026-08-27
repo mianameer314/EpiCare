@@ -128,21 +128,13 @@ export const GlobalSOSAlertListener: React.FC = () => {
   const isAuthorizedRole = userRole === 'CARETAKER' || userRole === 'DOCTOR';
   const hasFiredNotification = useRef<Set<number>>(new Set());
 
-  // Automatically request native notification permission on load
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window && isAuthorizedRole) {
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().catch(() => { });
-      }
-    }
-  }, [isAuthorizedRole]);
-
-  // Real-time polling across all patient SOS events (every 3s)
+  // Real-time polling across all patient SOS events (every 6s for mobile bandwidth optimization)
   const { data: sosEventsData } = useQuery({
     queryKey: ['global', 'live-sos-events'],
     queryFn: () => emergencyApi.getSOSEvents({ limit: 5 }),
     enabled: isAuthorizedRole,
-    refetchInterval: 3000,
+    refetchInterval: 6000,
+    staleTime: 3000,
   });
 
   useEffect(() => {

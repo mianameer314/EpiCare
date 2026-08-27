@@ -79,7 +79,7 @@ def infer_private_domain(question: str) -> str:
         return "sleep_logs"
 
     # Medication domain (matches medications, medicines, meds, drugs, dosages, pills, prescriptions, specific brand/generic names)
-    if re.search(r"\bmed\w*\b|\bdrug\w*\b|\bdos\w*\b|\bpill\w*\b|\btablet\w*\b|\bmissed\b|\btaken\b|\badherence\b|\bschedule\w*\b|\bprescrib\w*\b|\bprescription\w*\b|\btaking\b|\bkeppra\b|\blamictal\b|\bvalproate\b|\btegretol\b|\blevetiracetam\b|\blamotrigine\b|\bcarbamazepine\b|\bphenytoin\b|\btopamax\b|\btopiramate\b|\bvimpat\b|\blacosamide\b|\bbrivact\b|\bbrivaracetam\b|\bclobazam\b|\bonfi\b|\bclonazepam\b", q):
+    if re.search(r"\bmed\w*\b|\bdrug\w*\b|\bdos\w*\b|\bpill\w*\b|\btablet\w*\b|\bmissed\b|\btaken\b|\badherence\b|\bschedule\w*\b|\bprescrib\w*\b|\bpresci\w*\b|\bprescription\w*\b|\brx\b|\btaking\b|\bkeppra\b|\blamictal\b|\bvalproate\b|\btegretol\b|\blevetiracetam\b|\blamotrigine\b|\bcarbamazepine\b|\bphenytoin\b|\btopamax\b|\btopiramate\b|\bvimpat\b|\blacosamide\b|\bbrivact\b|\bbrivaracetam\b|\bclobazam\b|\bonfi\b|\bclonazepam\b", q):
         return "medications"
 
     # EEG / AI Reports / Seizure detection domain
@@ -101,6 +101,10 @@ def infer_private_domain(question: str) -> str:
     # Clinical documents domain (medical records, shared PDFs, lab tests, MRI uploads, consultation notes)
     if re.search(r"\bdoc\w*\b|\bpdf\b|\bfile\w*\b|\bshare\w*\b|\bupload\w*\b|\brecord\w*\b|\blab\w*\b|\bmri\b|\bscan\b|\bconsult\w*\b|\bnote\w*\b|\bprescription record\b", q):
         return "clinical_documents"
+
+    # Care network domain (doctors, caretakers, caregivers, connected patients, emergency contacts)
+    if re.search(r"\bdoctor\w*\b|\bphysician\w*\b|\bneurologist\w*\b|\bcaretaker\w*\b|\bcaregiver\w*\b|\bpatient\w*\b|\bnetwork\w*\b|\bconnect\w*\b|\bassigned\b|\btreating\b|\bemergency contact\w*\b|\bwho is my\b|\bwho are my\b", q):
+        return "care_network"
 
     return "unknown"
 
@@ -227,11 +231,23 @@ class ReadOnlyPrivateContextAdapter:
         meds = await self._fetch_all(
             """
             SELECT
-                id AS medication_id, name, generic_name, brand_name, dosage,
-                frequency, intake_timing, start_date, end_date, notes, is_active
-            FROM medications
-            WHERE user_id=:uid
-            ORDER BY created_at DESC
+                m.id AS medication_id, 
+                m.name, 
+                m.generic_name, 
+                m.brand_name, 
+                m.dosage,
+                m.frequency, 
+                m.intake_timing, 
+                m.start_date, 
+                m.end_date, 
+                m.notes, 
+                m.is_active,
+                m.created_at,
+                u_doc.full_name AS prescribed_by_doctor_name
+            FROM medications m
+            LEFT JOIN users u_doc ON u_doc.id = m.prescribed_by_doctor_id
+            WHERE m.user_id = :uid
+            ORDER BY m.is_active DESC, m.created_at DESC
             LIMIT :limit
             """,
             {"uid": uid, "limit": self.max_rows},
@@ -268,8 +284,8 @@ class ReadOnlyPrivateContextAdapter:
                 ms.days_of_week,
                 ms.reminder_enabled
             FROM medication_schedules ms
-            LEFT JOIN medications m ON m.id=ms.medication_id
-            WHERE ms.user_id=:uid
+            JOIN medications m ON m.id=ms.medication_id
+            WHERE m.user_id=:uid
             ORDER BY ms.medication_id, ms.scheduled_time
             LIMIT :limit
             """,
@@ -419,6 +435,163 @@ class ReadOnlyPrivateContextAdapter:
             "count": len(rows),
         }
 
+    async def care_network(self, user_id: int) -> dict:
+        uid = int(user_id)
+        user_row = await self._fetch_one(
+            "SELECT id, role, full_name, email, phone_number FROM users WHERE id=:uid",
+            {"uid": uid},
+        )
+        if not user_row:
+            return {"requested_domain": "care_network", "data_status": "missing_data", "records": []}
+
+        user_role = str(user_row.get("role", "")).upper()
+
+        if user_role == "PATIENT":
+            # Connected Doctors for Patient
+            doctors = await self._fetch_all(
+                """
+                SELECT 
+                    pdn.id AS connection_id,
+                    pdn.relationship_status,
+                    pdn.date_linked,
+                    u.full_name AS doctor_name,
+                    u.email AS doctor_email,
+                    u.phone_number AS doctor_phone,
+                    dp.pmdc_number,
+                    dp.specialty,
+                    dp.hospital_affiliation,
+                    dp.years_of_experience,
+                    dp.bio
+                FROM patient_doctor_networks pdn
+                JOIN patient_profiles pp ON pp.id = pdn.patient_id
+                JOIN doctor_profiles dp ON dp.id = pdn.doctor_id
+                JOIN users u ON u.id = dp.user_id
+                WHERE pp.user_id = :uid
+                ORDER BY pdn.relationship_status, pdn.date_linked DESC
+                LIMIT :limit
+                """,
+                {"uid": uid, "limit": self.max_rows},
+            )
+
+            # Connected Caretakers for Patient
+            caretakers = await self._fetch_all(
+                """
+                SELECT 
+                    pcn.id AS connection_id,
+                    pcn.relationship_status,
+                    pcn.can_proxy,
+                    pcn.date_linked,
+                    u.full_name AS caretaker_name,
+                    u.email AS caretaker_email,
+                    u.phone_number AS caretaker_phone,
+                    cp.relationship_to_patient,
+                    cp.crisis_phone_number
+                FROM patient_caretaker_networks pcn
+                JOIN patient_profiles pp ON pp.id = pcn.patient_id
+                JOIN caretaker_profiles cp ON cp.id = pcn.caretaker_id
+                JOIN users u ON u.id = cp.user_id
+                WHERE pp.user_id = :uid
+                ORDER BY pcn.relationship_status, pcn.date_linked DESC
+                LIMIT :limit
+                """,
+                {"uid": uid, "limit": self.max_rows},
+            )
+
+            has_data = bool(doctors or caretakers)
+            return {
+                "requested_domain": "care_network",
+                "user_role": "PATIENT",
+                "data_status": "available" if has_data else "missing_data",
+                "connected_doctors": doctors,
+                "connected_caretakers": caretakers,
+                "summary": f"Patient has {len(doctors)} doctor connections and {len(caretakers)} caretaker connections.",
+            }
+
+        elif user_role == "DOCTOR":
+            # Connected Patients for Doctor
+            patients = await self._fetch_all(
+                """
+                SELECT 
+                    pdn.id AS connection_id,
+                    pdn.relationship_status,
+                    pdn.date_linked,
+                    u.id AS patient_user_id,
+                    u.full_name AS patient_name,
+                    u.email AS patient_email,
+                    u.phone_number AS patient_phone,
+                    pp.date_of_birth,
+                    pp.gender,
+                    pp.blood_type,
+                    pp.city,
+                    pp.primary_diagnosis,
+                    pp.known_triggers,
+                    pp.notes,
+                    (SELECT COUNT(*) FROM medications WHERE user_id = u.id AND is_active = true) AS active_medications_count,
+                    (SELECT COUNT(*) FROM manual_seizure_logs WHERE user_id = u.id) AS recorded_seizures_count
+                FROM patient_doctor_networks pdn
+                JOIN doctor_profiles dp ON dp.id = pdn.doctor_id
+                JOIN patient_profiles pp ON pp.id = pdn.patient_id
+                JOIN users u ON u.id = pp.user_id
+                WHERE dp.user_id = :uid
+                ORDER BY pdn.relationship_status, pdn.date_linked DESC
+                LIMIT :limit
+                """,
+                {"uid": uid, "limit": self.max_rows},
+            )
+
+            return {
+                "requested_domain": "care_network",
+                "user_role": "DOCTOR",
+                "data_status": "available" if patients else "missing_data",
+                "connected_patients": patients,
+                "total_patients": len(patients),
+                "summary": f"Doctor is connected to {len(patients)} patients.",
+            }
+
+        elif user_role == "CARETAKER":
+            # Connected Patients for Caretaker
+            patients = await self._fetch_all(
+                """
+                SELECT 
+                    pcn.id AS connection_id,
+                    pcn.relationship_status,
+                    pcn.can_proxy,
+                    pcn.date_linked,
+                    u.id AS patient_user_id,
+                    u.full_name AS patient_name,
+                    u.email AS patient_email,
+                    u.phone_number AS patient_phone,
+                    pp.date_of_birth,
+                    pp.gender,
+                    pp.blood_type,
+                    pp.city,
+                    pp.primary_diagnosis,
+                    pp.known_triggers,
+                    pp.notes,
+                    (SELECT COUNT(*) FROM medications WHERE user_id = u.id AND is_active = true) AS active_medications_count,
+                    (SELECT COUNT(*) FROM manual_seizure_logs WHERE user_id = u.id) AS recorded_seizures_count
+                FROM patient_caretaker_networks pcn
+                JOIN caretaker_profiles cp ON cp.id = pcn.caretaker_id
+                JOIN patient_profiles pp ON pp.id = pcn.patient_id
+                JOIN users u ON u.id = pp.user_id
+                WHERE cp.user_id = :uid
+                ORDER BY pcn.relationship_status, pcn.date_linked DESC
+                LIMIT :limit
+                """,
+                {"uid": uid, "limit": self.max_rows},
+            )
+
+            return {
+                "requested_domain": "care_network",
+                "user_role": "CARETAKER",
+                "data_status": "available" if patients else "missing_data",
+                "connected_patients": patients,
+                "total_patients": len(patients),
+                "summary": f"Caretaker is caring for {len(patients)} connected patients.",
+            }
+
+        return {"requested_domain": "care_network", "data_status": "missing_data", "records": []}
+
     async def latest_session_id(self, user_id: int) -> int | None:
         row = await self._fetch_one(
             """
@@ -516,6 +689,8 @@ class ReadOnlyPrivateContextAdapter:
             result = await self.manual_seizure_logs(user_id)
         elif domain == "clinical_documents":
             result = await self.clinical_documents(user_id)
+        elif domain == "care_network":
+            result = await self.care_network(user_id)
         else:
             result = {
                 "requested_domain":domain,

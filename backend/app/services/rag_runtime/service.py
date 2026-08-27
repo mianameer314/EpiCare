@@ -241,9 +241,13 @@ class EpiCareRAGRuntime:
         if api_key.startswith("gsk_"):
             if not getattr(settings, "RAG_LLM_BASE_URL", "") or "openai.com" in base_url:
                 base_url = "https://api.groq.com/openai/v1"
-            model = getattr(settings, "RAG_LLM_MODEL", "") or "openai/gpt-oss-120b"
-            if model in ("gpt-4o-mini", "llama-3.3-70b-versatile"):
-                model = "openai/gpt-oss-120b"
+            model = (
+                getattr(settings, "RAG_LLM_MODEL", "")
+                or getattr(settings, "LLM_MODEL", "")
+                or "openai/gpt-oss-20b"
+            )
+            if model == "gpt-4o-mini" or model == "llama-3.3-70b-versatile" or model == "openai/gpt-oss-120b":
+                model = "openai/gpt-oss-20b"
 
         self._llm = OpenAICompatibleChatClient(
             base_url=base_url,

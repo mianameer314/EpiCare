@@ -4,7 +4,6 @@ import {
   Bot,
   Send,
   User,
-  Sparkles,
   ShieldCheck,
   Zap,
   Pill,
@@ -469,20 +468,6 @@ export function ChatPage() {
     }
   };
 
-  const [thinkingStep, setThinkingStep] = useState<number>(0);
-
-  // Advance thinking steps smoothly while waiting for API
-  useEffect(() => {
-    if (!isTyping) {
-      setThinkingStep(0);
-      return;
-    }
-    const interval = setInterval(() => {
-      setThinkingStep((prev) => (prev < 2 ? prev + 1 : prev));
-    }, 700);
-    return () => clearInterval(interval);
-  }, [isTyping]);
-
   const streamAiResponse = (
     msgId: string,
     fullText: string,
@@ -932,39 +917,23 @@ export function ChatPage() {
               </AnimatePresence>
             )}
 
-            {/* Dynamic Multi-Stage Thinking Indicator */}
+            {/* Skeuomorphic Glassmorphic Three-Dot Typing Indicator */}
             {isTyping && (
               <motion.div
-                className="message-row ai-row"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
+                className="message-row ai-row typing-indicator-row"
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.18 }}
               >
-                <div className="avatar-chip ai-avatar thinking-avatar-pulse">
-                  <Bot size={16} />
+                <div className="avatar-chip ai-avatar typing-avatar-pulse">
+                  <Bot size={15} />
                 </div>
-                <div className="message-bubble ai-bubble thinking-bubble">
-                  <div className="thinking-stage-row">
-                    <div className="thinking-icon-glow">
-                      {thinkingStep === 0 && <Search size={14} className="icon-spin-subtle" />}
-                      {thinkingStep === 1 && <BookOpen size={14} className="icon-pulse-subtle" />}
-                      {thinkingStep === 2 && <Sparkles size={14} className="icon-sparkle-subtle" />}
-                    </div>
-                    <span className="thinking-stage-label">
-                      {thinkingStep === 0 && "Analyzing clinical inquiry & patient safety..."}
-                      {thinkingStep === 1 && "Searching verified clinical literature (WHO, NICE, ILAE)..."}
-                      {thinkingStep === 2 && "Synthesizing evidence-based clinical response..."}
-                    </span>
-                  </div>
-                  <div className="thinking-progress-track">
-                    <motion.div
-                      className="thinking-progress-fill"
-                      initial={{ width: '25%' }}
-                      animate={{
-                        width: thinkingStep === 0 ? '40%' : thinkingStep === 1 ? '75%' : '98%',
-                      }}
-                      transition={{ duration: 0.5, ease: 'easeInOut' }}
-                    />
+                <div className="message-bubble ai-bubble typing-bubble-skeuo">
+                  <div className="typing-dot-wrap" aria-label="AI thinking">
+                    <span className="dot" />
+                    <span className="dot" />
+                    <span className="dot" />
                   </div>
                 </div>
               </motion.div>
