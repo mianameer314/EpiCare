@@ -223,6 +223,8 @@ export function AppShell() {
         return 'Care Network';
       case '/emergency':
         return 'Emergency Protocol';
+      case '/insights':
+        return 'Clinical Insights & AI';
       case '/chat':
         return 'AI Clinical Assistant';
       case '/profile':
@@ -231,6 +233,36 @@ export function AppShell() {
         return 'Platform Governance Hub';
       default:
         return 'Clinical Workspace';
+    }
+  };
+
+  // Compact section title for the mobile topbar next to the hamburger menu
+  const getMobileSectionLabel = () => {
+    switch (location.pathname) {
+      case '/dashboard':
+        return userRole === 'ADMIN' ? 'Admin' : userRole === 'DOCTOR' ? 'Doctor' : userRole === 'CARETAKER' ? 'Caregiver' : 'Dashboard';
+      case '/records':
+        return 'Records';
+      case '/eeg':
+        return 'EEG ML';
+      case '/medications':
+        return 'Medications';
+      case '/lifestyle':
+        return 'Lifestyle';
+      case '/insights':
+        return 'Insights';
+      case '/network':
+        return 'Care Network';
+      case '/emergency':
+        return 'Emergency';
+      case '/chat':
+        return 'Clinical AI';
+      case '/profile':
+        return 'Profile';
+      case '/admin':
+        return 'Admin';
+      default:
+        return 'Workspace';
     }
   };
 
@@ -426,13 +458,16 @@ export function AppShell() {
             )}
 
             {!isChatRoute && (
-              <button
-                className="mobile-menu-toggle"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-              >
-                {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
+              <div className="mobile-menu-brand-wrap">
+                <button
+                  className="mobile-menu-toggle"
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                  aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                >
+                  {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+                </button>
+                <span className="mobile-topbar-page-badge">{getMobileSectionLabel()}</span>
+              </div>
             )}
 
               {/* On Dashboard: Action Cluster (Safety Monitor + AI Assistant + SOS) is docked at the start of the Topbar */}

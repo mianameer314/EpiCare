@@ -115,18 +115,102 @@
 }
 
 @media (max-width: 768px) {
+  .insights-dashboard {
+    padding: 10px 10px 36px;
+    gap: 14px;
+  }
+
   .insights-unified-stats-bar {
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    padding: 14px;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    padding: 10px !important;
+    border-radius: 20px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(45, 90, 63, 0.12) !important;
+    box-shadow:
+      0 4px 16px rgba(45, 90, 63, 0.05),
+      -2px -2px 6px #ffffff !important;
+    overflow: visible !important;
   }
 
   .stat-divider {
-    display: none;
+    display: none !important;
   }
 
   .stat-item {
-    min-width: 45%;
+    background: #f8faf9 !important;
+    border: 1px solid rgba(45, 90, 63, 0.08) !important;
+    border-radius: 14px !important;
+    padding: 8px 6px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 2px !important;
+    text-align: center !important;
+    min-width: 0 !important;
+  }
+
+  .stat-item:last-child {
+    grid-column: 1 / -1 !important;
+    flex-direction: row !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 6px 12px !important;
+  }
+
+  .stat-item-label {
+    font-size: 9.5px !important;
+    font-weight: 700 !important;
+    color: #556b5e !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.03em !important;
+    white-space: nowrap !important;
+    line-height: 1.2 !important;
+  }
+
+  .stat-item-value {
+    font-size: 1.4rem !important;
+    font-weight: 800 !important;
+    line-height: 1.1 !important;
+  }
+
+  .stat-item:last-child .stat-item-value {
+    font-size: 1.15rem !important;
+  }
+
+  .section-header-flex {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .section-title {
+    font-size: 1.05rem !important;
+    margin-bottom: 0 !important;
+  }
+
+  .insights-header-actions {
+    display: flex !important;
+    width: 100% !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .history-toggle-btn,
+  .refresh-btn {
+    flex: 1 !important;
+    justify-content: center !important;
+    padding: 8px 10px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+  }
+
+  .insights-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
   }
 }
 

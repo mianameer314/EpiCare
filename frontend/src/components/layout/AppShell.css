@@ -1139,6 +1139,10 @@
 }
 
 /* ── Mobile Menu Controls ── */
+.mobile-menu-brand-wrap {
+  display: contents;
+}
+
 .mobile-menu-toggle {
   display: none;
   background: none;
@@ -1149,6 +1153,10 @@
   color: var(--color-text-muted);
   align-items: center;
   justify-content: center;
+}
+
+.mobile-topbar-page-badge {
+  display: none;
 }
 
 .mobile-overlay {
@@ -1416,8 +1424,36 @@
     display: none;
   }
 
+  .mobile-menu-brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .mobile-menu-toggle {
     display: flex;
+    padding: 6px;
+    border-radius: 10px;
+    background: #edf1ee;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: -2px -2px 5px #ffffff, 2px 2px 5px rgba(160, 175, 165, 0.35);
+  }
+
+  .mobile-topbar-page-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e3d2b;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+    background: rgba(45, 90, 63, 0.08);
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(45, 90, 63, 0.12);
   }
 
   .app-topbar-floating-dock {
