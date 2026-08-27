@@ -76,6 +76,26 @@ export function AppShell() {
   const isChatRoute = location.pathname === '/chat';
   const hasSidebar = (userRole === 'PATIENT' || userRole === 'DOCTOR' || userRole === 'CARETAKER') && !isChatRoute;
 
+  // Role-specific main navigation items for mobile & quick access
+  const roleNavItems = useMemo<NavItem[]>(() => {
+    switch (userRole) {
+      case 'DOCTOR':
+        return [
+          { to: '/dashboard', label: 'Neurology Console', icon: <LayoutDashboard size={19} /> },
+        ];
+      case 'CARETAKER':
+        return [
+          { to: '/dashboard', label: 'Caregiver Console', icon: <LayoutDashboard size={19} /> },
+        ];
+      case 'ADMIN':
+        return [
+          { to: '/dashboard', label: 'Platform Governance Hub', icon: <LayoutDashboard size={19} /> },
+        ];
+      default:
+        return patientNavItems;
+    }
+  }, [userRole]);
+
   // Doctor Patients Cohort Query
   const { data: doctorPatients = [], isLoading: doctorPatientsLoading } = useQuery({
     queryKey: ['doctor', 'patients'],
@@ -405,7 +425,7 @@ export function AppShell() {
               />
             )}
 
-            {hasSidebar && (
+            {!isChatRoute && (
               <button
                 className="mobile-menu-toggle"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -639,9 +659,9 @@ export function AppShell() {
         </header>
       </div>
 
-        {/* ── Mobile Slide-down Menu (Patients) ── */}
+        {/* ── Mobile Slide-down Menu (Role-Adaptive) ── */}
         <AnimatePresence>
-          {mobileMenuOpen && hasSidebar && (
+          {mobileMenuOpen && !isChatRoute && (
             <>
               <motion.div
                 className="mobile-overlay"
@@ -652,59 +672,151 @@ export function AppShell() {
               />
               <motion.nav
                 className="mobile-menu glass-panel"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0, y: -20, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -20, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                 aria-label="Mobile navigation"
               >
-                {patientNavItems.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `mobile-link ${isActive ? 'active' : ''}`
-                    }
-                    onClick={(e) => {
-                      setMobileMenuOpen(false);
-                      if (isDirty && location.pathname !== item.to) {
-                        e.preventDefault();
-                        safeNavigate(item.to);
-                      }
-                    }}
+                {/* ── Mobile User Header ── */}
+                <div className="mobile-menu-header">
+                  <div className="mobile-user-avatar">
+                    {profilePhotoUrl ? (
+                      <img src={profilePhotoUrl} alt="" />
+                    ) : (
+                      user?.full_name?.charAt(0).toUpperCase() || 'U'
+                    )}
+                  </div>
+                  <div className="mobile-user-meta">
+                    <span className="mobile-user-name">{user?.full_name || 'EpiCare User'}</span>
+                    <span className="mobile-user-role-badge">
+                      <ShieldCheck size={11} />
+                      <span>{getRoleLabel()}</span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="mobile-menu-close-btn"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation menu"
                   >
-                    <span className="mobile-link-icon">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </NavLink>
-                ))}
+                    <X size={18} />
+                  </button>
+                </div>
 
-                <NavLink
-                  to="/profile"
-                  className={({ isActive }) =>
-                    `mobile-link ${isActive ? 'active' : ''}`
-                  }
-                  onClick={(e) => {
-                    setMobileMenuOpen(false);
-                    if (isDirty && location.pathname !== '/profile') {
-                      e.preventDefault();
-                      safeNavigate('/profile');
-                    }
-                  }}
-                >
-                  <span className="mobile-link-icon"><UserIcon size={20} /></span>
-                  <span>Account & Profile</span>
-                </NavLink>
+                <div className="mobile-menu-scrollable">
+                  {/* ── Role Main Navigation ── */}
+                  <div className="mobile-section-label">Navigation</div>
+                  <div className="mobile-nav-group">
+                    {roleNavItems.map((item) => {
+                      const isActive = location.pathname === item.to;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          className={`mobile-link ${isActive ? 'active' : ''}`}
+                          onClick={(e) => {
+                            setMobileMenuOpen(false);
+                            if (isDirty && location.pathname !== item.to) {
+                              e.preventDefault();
+                              safeNavigate(item.to);
+                            }
+                          }}
+                        >
+                          <span className="mobile-link-icon">{item.icon}</span>
+                          <span className="mobile-link-label">{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
 
-                <button
-                  className="mobile-link logout-action"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    confirmNavigation(() => setLogoutDialogOpen(true));
-                  }}
-                >
-                  <span className="mobile-link-icon"><LogOut size={20} /></span>
-                  <span>Sign Out</span>
-                </button>
+                  {/* ── Doctor & Caretaker Patient Cohort Mobile Section ── */}
+                  {(userRole === 'DOCTOR' || userRole === 'CARETAKER') && (
+                    <div className="mobile-cohort-section">
+                      <div className="mobile-divider" />
+                      <div className="mobile-section-label">
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Users size={13} style={{ color: 'var(--color-primary)' }} />
+                          <span>{userRole === 'DOCTOR' ? 'Patient Cohort' : 'Assigned Patients'}</span>
+                        </span>
+                        <span className="sidebar-count-badge">{cohortPatients.length}</span>
+                      </div>
+
+                      {cohortPatients.length > 0 && (
+                        <div className="mobile-cohort-search-wrap">
+                          <Search size={13} className="sidebar-search-icon" />
+                          <input
+                            type="text"
+                            className="sidebar-cohort-search-input"
+                            placeholder={userRole === 'DOCTOR' ? 'Search patients...' : 'Search assigned...'}
+                            value={doctorSearchQuery}
+                            onChange={(e) => setDoctorSearchQuery(e.target.value)}
+                            aria-label="Search patient cohort"
+                          />
+                          {doctorSearchQuery && (
+                            <button
+                              type="button"
+                              className="sidebar-search-clear"
+                              onClick={() => setDoctorSearchQuery('')}
+                              aria-label="Clear search"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mobile-cohort-list">
+                        {cohortLoading ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '4px' }}>
+                            {[1, 2].map((i) => (
+                              <div key={i} className="skeleton" style={{ height: '40px', borderRadius: '12px' }} />
+                            ))}
+                          </div>
+                        ) : filteredDoctorPatients.length === 0 ? (
+                          <div className="sidebar-cohort-empty">No patients found</div>
+                        ) : (
+                          filteredDoctorPatients.map((p: ConnectedPatient) => {
+                            const isSelected = activePatientId === p.patient?.id;
+                            return (
+                              <button
+                                key={p.connection_id}
+                                type="button"
+                                className={`mobile-patient-btn ${isSelected ? 'active' : ''}`}
+                                onClick={() => {
+                                  setMobileMenuOpen(false);
+                                  navigate(`/dashboard?patient_id=${p.patient?.id}`);
+                                }}
+                              >
+                                <PatientAvatar
+                                  patientId={p.patient?.id}
+                                  name={p.patient?.full_name}
+                                  photoUrl={p.patient?.profile_photo_url}
+                                  size="sm"
+                                  className="sidebar-patient-avatar"
+                                  showActiveDot={isSelected}
+                                />
+                                <div className="sidebar-patient-text">
+                                  <span className="sidebar-patient-name">{p.patient?.full_name}</span>
+                                  <span className="sidebar-patient-sub">
+                                    {userRole === 'CARETAKER'
+                                      ? p.can_proxy
+                                        ? 'Proxy Write Access'
+                                        : 'Read-Only View'
+                                      : p.patient?.email}
+                                  </span>
+                                </div>
+                                {isSelected && (
+                                  <span className="mobile-patient-selected-badge">Active</span>
+                                )}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </motion.nav>
             </>
           )}
