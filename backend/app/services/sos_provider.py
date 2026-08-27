@@ -251,7 +251,7 @@ class EmailSOSProvider(BaseSOSProvider):
             try:
                 await send_email(
                     to_email=email,
-                    subject=f"🚨 URGENT: Seizure Alert for {patient_name} 🚨",
+                    subject=f"EpiCare Medical Alert: Seizure detected for {patient_name}",
                     html_content=html_content,
                 )
                 logger.info(f"SOS Email successfully dispatched to {name} ({email})")

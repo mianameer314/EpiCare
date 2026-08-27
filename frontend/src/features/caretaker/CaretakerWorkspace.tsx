@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Siren, MapPin, HeartHandshake, CheckCircle2, ExternalLink } from 'lucide-react';
+import { HeartHandshake } from 'lucide-react';
 import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import { dashboardApi } from '../../api/dashboard';
 import { seizuresApi, type ManualSeizureLogCreate } from '../../api/seizures';
 import { lifestyleApi, type SleepLogCreate } from '../../api/lifestyle';
-import { emergencyApi, type SosEvent } from '../../api/emergency';
+import { emergencyApi } from '../../api/emergency';
 import { useAuth } from '../../hooks/useAuth';
 import { getAccurateLocation } from '../../utils/geolocation';
 import { NotificationPermissionBanner } from '../../components/shared/NotificationPermissionBanner';
@@ -28,126 +28,6 @@ import { EmergencyProtocolOverlay } from '../emergency/components/EmergencyProto
 import './CaretakerWorkspace.css';
 
 /* ────────────────────────────────────────────────────
-   Emergency Tone Synthesizer & Browser Autoplay Unlock
-   ──────────────────────────────────────────────────── */
-let sharedAudioCtx: AudioContext | null = null;
-
-function getAudioContext(): AudioContext | null {
-  try {
-    if (!sharedAudioCtx && typeof window !== 'undefined') {
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-      if (AudioCtxClass) {
-        sharedAudioCtx = new AudioCtxClass();
-      }
-    }
-    return sharedAudioCtx;
-  } catch {
-    return null;
-  }
-}
-
-if (typeof window !== 'undefined') {
-  const unlockAudio = () => {
-    try {
-      if (!sharedAudioCtx) {
-        const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioCtxClass) {
-          sharedAudioCtx = new AudioCtxClass();
-        }
-      }
-      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-        sharedAudioCtx.resume().catch(() => { });
-      }
-    } catch {
-      // Ignored
-    }
-  };
-  window.addEventListener('click', unlockAudio, { once: true });
-  window.addEventListener('keydown', unlockAudio, { once: true });
-  window.addEventListener('touchstart', unlockAudio, { once: true });
-}
-
-function playEmergencyBeep() {
-  try {
-    const audioCtx = getAudioContext();
-    if (!audioCtx) return;
-
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => { });
-    }
-
-    const now = audioCtx.currentTime;
-    const playTone = (freq: number, offset: number, dur: number) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now + offset);
-      gain.gain.setValueAtTime(0.35, now + offset);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + offset + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + dur);
-    };
-
-    // Urgent medical siren pattern
-    playTone(950, 0.0, 0.25);
-    playTone(1300, 0.3, 0.35);
-    playTone(950, 0.7, 0.25);
-    playTone(1300, 1.0, 0.45);
-  } catch (e) {
-    console.warn('Audio alert fallback:', e);
-  }
-}
-
-let emergencyAlarmInterval: any = null;
-
-function startEmergencyAlarmLoop() {
-  if (emergencyAlarmInterval) return;
-  playEmergencyBeep();
-  emergencyAlarmInterval = setInterval(() => {
-    playEmergencyBeep();
-  }, 1800);
-}
-
-function stopEmergencyAlarmLoop() {
-  if (emergencyAlarmInterval) {
-    clearInterval(emergencyAlarmInterval);
-    emergencyAlarmInterval = null;
-  }
-  if (sharedAudioCtx) {
-    try {
-      sharedAudioCtx.close().catch(() => { });
-    } catch { }
-    sharedAudioCtx = null;
-  }
-}
-
-// Persistent tracking of acknowledged SOS events
-const dismissedSet = new Set<number>();
-try {
-  if (typeof window !== 'undefined') {
-    const cached = sessionStorage.getItem('epicare_dismissed_sos');
-    if (cached) {
-      JSON.parse(cached).forEach((id: number) => dismissedSet.add(id));
-    }
-  }
-} catch { }
-
-function isSosDismissed(id: number): boolean {
-  return dismissedSet.has(id);
-}
-
-function markSosDismissed(id: number) {
-  dismissedSet.add(id);
-  try {
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('epicare_dismissed_sos', JSON.stringify(Array.from(dismissedSet)));
-    }
-  } catch { }
-}
-
-/* ────────────────────────────────────────────────────
    Caretaker Clinical Console — Main Orchestrator
    ──────────────────────────────────────────────────── */
 
@@ -162,14 +42,6 @@ export function CaretakerWorkspace() {
   const [logSleepModalOpen, setLogSleepModalOpen] = useState(false);
   const [confirmSosDialogOpen, setConfirmSosDialogOpen] = useState(false);
   const [sosOverlayOpen, setSosOverlayOpen] = useState(false);
-  const [activeEmergencyAlert, setActiveEmergencyAlert] = useState<SosEvent | null>(null);
-
-  // Clean up alarm if component unmounts
-  useEffect(() => {
-    return () => {
-      stopEmergencyAlarmLoop();
-    };
-  }, []);
 
   // ── Queries ──
   const { data: pendingInvites = [] } = useQuery({
@@ -198,43 +70,6 @@ export function CaretakerWorkspace() {
       setSearchParams({ patient_id: String(activePatient.patient.id) }, { replace: true });
     }
   }, [patients, searchParams, activePatient, setSearchParams]);
-
-  // Real-time polling for active SOS emergency triggers (every 3s)
-  const { data: recentSosData } = useQuery({
-    queryKey: ['caretaker', 'live-sos-events', targetPatientUserId],
-    queryFn: () => emergencyApi.getSOSEvents({ limit: 1, patient_user_id: targetPatientUserId }),
-    enabled: !!targetPatientUserId,
-    refetchInterval: 3000,
-  });
-
-  useEffect(() => {
-    if (recentSosData?.items?.length) {
-      const latest = recentSosData.items[0];
-      const triggeredTime = new Date(latest.triggered_at).getTime();
-      const now = Date.now();
-      // If triggered within the last 15 minutes and not dismissed
-      if (now - triggeredTime < 15 * 60 * 1000 && !isSosDismissed(latest.id)) {
-        if (!activeEmergencyAlert || activeEmergencyAlert.id !== latest.id) {
-          setActiveEmergencyAlert(latest);
-          startEmergencyAlarmLoop();
-        }
-      } else if (activeEmergencyAlert) {
-        setActiveEmergencyAlert(null);
-        stopEmergencyAlarmLoop();
-      }
-    } else if (activeEmergencyAlert) {
-      setActiveEmergencyAlert(null);
-      stopEmergencyAlarmLoop();
-    }
-  }, [recentSosData, activeEmergencyAlert]);
-
-  const handleAcknowledgeAlert = () => {
-    if (activeEmergencyAlert) {
-      markSosDismissed(activeEmergencyAlert.id);
-      setActiveEmergencyAlert(null);
-    }
-    stopEmergencyAlarmLoop();
-  };
 
   // Telemetry Stats Query
   const { data: patientStats, isLoading: statsLoading } = useQuery({
@@ -312,53 +147,6 @@ export function CaretakerWorkspace() {
 
       {/* Push Notification Banner */}
       <NotificationPermissionBanner />
-
-      {/* ── 2. Real-Time Live Emergency SOS Banner ── */}
-      {activeEmergencyAlert && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: -10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          className="live-sos-banner"
-          role="alert"
-        >
-          <div className="live-sos-info">
-            <div className="live-sos-icon-box">
-              <Siren size={24} className="sos-pulse-icon" />
-            </div>
-            <div>
-              <div className="live-sos-title">
-                🚨 ACTIVE SEIZURE EMERGENCY: {activePatient?.patient?.full_name || 'Patient'}
-              </div>
-              <div className="live-sos-time">
-                Triggered at {new Date(activeEmergencyAlert.triggered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · Live GPS Location Available
-              </div>
-            </div>
-          </div>
-
-          <div className="live-sos-actions">
-            {activeEmergencyAlert.latitude && activeEmergencyAlert.longitude && (
-              <button
-                type="button"
-                className="btn btn-sm btn-maps"
-                onClick={() => {
-                  window.open(`https://maps.google.com/?q=${activeEmergencyAlert.latitude},${activeEmergencyAlert.longitude}`, '_blank');
-                  handleAcknowledgeAlert();
-                }}
-              >
-                <MapPin size={14} />
-                <span>Open Google Maps</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-sm btn-acknowledge"
-              onClick={handleAcknowledgeAlert}
-            >
-              Acknowledge Alert
-            </button>
-          </div>
-        </motion.div>
-      )}
 
       {/* ── 3. Pending Patient Invitations Queue ── */}
       <CaretakerInvitesQueue
@@ -494,94 +282,6 @@ export function CaretakerWorkspace() {
             onClose={() => setConfirmSosDialogOpen(false)}
           />
         </>
-      )}
-
-      {/* ── High-Priority Real-Time Emergency SOS Modal Popup ── */}
-      {activeEmergencyAlert && (
-        <div className="emergency-alert-overlay" role="dialog" aria-modal="true" aria-labelledby="sos-alert-title">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="emergency-alert-card"
-          >
-            <div className="emergency-alert-header">
-              <h2 id="sos-alert-title">
-                <Siren size={28} className="animate-bounce" />
-                <span>CRITICAL SEIZURE ALERT</span>
-              </h2>
-              <p className="emergency-alert-subtitle">
-                {activePatient?.patient?.full_name || 'Designated Patient'} triggered an Emergency SOS!
-              </p>
-            </div>
-
-            <div className="emergency-alert-body">
-              <div className="emergency-alert-meta-box">
-                <div>
-                  <span className="meta-box-label">Patient Account:</span>
-                  <div className="meta-box-val">{activePatient?.patient?.full_name}</div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <span className="meta-box-label">Time of Trigger:</span>
-                  <div className="meta-box-val red">
-                    {new Date(activeEmergencyAlert.triggered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                  </div>
-                </div>
-              </div>
-
-              {activeEmergencyAlert.latitude && activeEmergencyAlert.longitude ? (
-                <div className="emergency-location-box">
-                  <div className="emergency-location-content">
-                    <div className="location-tag-info">
-                      <MapPin size={20} color="#dc2626" />
-                      <div>
-                        <div className="location-tag-title">Patient Live Location Tagged</div>
-                        <div className="location-tag-sub">
-                          Instant 1-tap turn-by-turn navigation
-                        </div>
-                      </div>
-                    </div>
-                    <a
-                      href={`https://maps.google.com/?q=${activeEmergencyAlert.latitude},${activeEmergencyAlert.longitude}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn btn-sm btn-open-map"
-                    >
-                      <span>Open Live Map</span>
-                      <ExternalLink size={14} />
-                    </a>
-                  </div>
-                </div>
-              ) : (
-                <div className="emergency-location-box unavail">
-                  Location was not available or disabled on patient device at time of trigger.
-                </div>
-              )}
-
-              <div className="emergency-first-aid-box">
-                <div className="first-aid-header-label">
-                  🛡️ EPILEPSY FIRST-AID PROTOCOL:
-                </div>
-                <ul className="first-aid-bullets">
-                  <li>Ease the patient gently onto their side (recovery position) to keep airway clear.</li>
-                  <li>Clear all sharp, hard, or dangerous objects away from them.</li>
-                  <li>Do NOT restrain movement and do NOT place anything in their mouth.</li>
-                  <li>If seizure lasts longer than 5 minutes, immediately call local emergency services.</li>
-                </ul>
-              </div>
-
-              <div className="emergency-alert-footer">
-                <button
-                  type="button"
-                  className="btn-emergency-ack"
-                  onClick={handleAcknowledgeAlert}
-                >
-                  <CheckCircle2 size={18} />
-                  <span>I Acknowledge &amp; Am Responding to this Seizure</span>
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        </div>
       )}
 
       {sosOverlayOpen && (

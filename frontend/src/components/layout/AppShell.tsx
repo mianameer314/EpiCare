@@ -29,6 +29,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { useUnsavedChangesContext } from '../../providers/UnsavedChangesProvider';
 import { BrandLogo } from '../shared/BrandLogo';
 import { PatientAvatar } from '../shared/PatientAvatar';
+import { GlobalSOSAlertListener } from '../shared/GlobalSOSAlertListener';
 import { apiClient } from '../../api/client';
 import { connectionsApi, type ConnectedPatient } from '../../api/connections';
 import './AppShell.css';
@@ -903,6 +904,9 @@ export function AppShell() {
           </div>
         </main>
       </div>
+
+      {/* ── Global High-Priority Emergency SOS Alert & Siren Overlay ── */}
+      <GlobalSOSAlertListener />
 
       {/* ── Sign Out Confirmation Dialog ── */}
       <ConfirmDialog

@@ -73,19 +73,43 @@ def _render_template(template_name: str, context: dict) -> str:
     return template.render(**context)
 
 
-async def _send_via_gmail_api(to_email: str, subject: str, html_body: str) -> None:
-    """Send an email using the Gmail REST API over HTTPS (port 443)."""
+import re
+
+def _html_to_plain_text(html: str) -> str:
+    """Convert HTML email body into a clean plain text fallback to satisfy anti-spam filters."""
+    text = re.sub(r'<br\s*/?>', '\n', html, flags=re.IGNORECASE)
+    text = re.sub(r'</p>', '\n\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'</li>', '\n', text, flags=re.IGNORECASE)
+    text = re.sub(r'<li[^>]*>', '• ', text, flags=re.IGNORECASE)
+    text = re.sub(r'<[^>]+>', '', text)
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    return text.strip()
+
+
+async def _send_via_gmail_api(to_email: str, subject: str, html_body: str, plain_text_body: Optional[str] = None) -> None:
+    """Send an email using the Gmail REST API over HTTPS with anti-spam multipart alternative and priority headers."""
     access_token = await _get_gmail_access_token()
 
     msg = MIMEMultipart("alternative")
     msg["To"] = to_email.strip()
     from_addr = (settings.MAIL_FROM or "").strip()
-    from_name = (settings.MAIL_FROM_NAME or "EpiCare").strip()
+    from_name = (settings.MAIL_FROM_NAME or "EpiCare Medical Alerts").strip()
     if from_addr:
         msg["From"] = f"{from_name} <{from_addr}>"
     else:
         msg["From"] = f"{from_name}"
     msg["Subject"] = subject
+
+    # Anti-spam & high-priority transactional headers
+    msg["X-Priority"] = "1"
+    msg["Priority"] = "Urgent"
+    msg["Importance"] = "high"
+    msg["Auto-Submitted"] = "auto-generated"
+    msg["Precedence"] = "urgent"
+
+    # RFC standards require plain text first, then html
+    plain_content = plain_text_body or _html_to_plain_text(html_body)
+    msg.attach(MIMEText(plain_content, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
@@ -209,12 +233,12 @@ async def send_verification_email(email: EmailStr, otp: str, user_name: str) -> 
         )
 
 
-async def send_email(to_email: str, subject: str, html_content: str) -> None:
-    """Send a generic HTML email. Tries Gmail API first; automatically falls back to SMTP if OAuth token expires or fails."""
+async def send_email(to_email: str, subject: str, html_content: str, plain_text_content: Optional[str] = None) -> None:
+    """Send a generic HTML email with multipart/alternative and priority headers."""
     sent = False
     if _use_gmail_api():
         try:
-            await _send_via_gmail_api(to_email, subject, html_content)
+            await _send_via_gmail_api(to_email, subject, html_content, plain_text_content)
             sent = True
             logger.info(f"Email sent to {to_email} via Gmail API")
         except Exception as e:
@@ -228,6 +252,13 @@ async def send_email(to_email: str, subject: str, html_content: str) -> None:
             recipients=[to_email],
             body=html_content,
             subtype=MessageType.html,
+            headers={
+                "X-Priority": "1",
+                "Priority": "Urgent",
+                "Importance": "high",
+                "Auto-Submitted": "auto-generated",
+                "Precedence": "urgent",
+            },
         )
         try:
             await fm.send_message(message)
