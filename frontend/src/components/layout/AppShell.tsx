@@ -69,6 +69,7 @@ export function AppShell() {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [doctorSearchQuery, setDoctorSearchQuery] = useState('');
+  const [mobileCohortLimit, setMobileCohortLimit] = useState(8);
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -113,20 +114,32 @@ export function AppShell() {
   const cohortPatients = userRole === 'DOCTOR' ? doctorPatients : userRole === 'CARETAKER' ? caretakerPatients : [];
   const cohortLoading = userRole === 'DOCTOR' ? doctorPatientsLoading : caretakerPatientsLoading;
 
-  const filteredDoctorPatients = useMemo(() => {
-    if (!doctorSearchQuery.trim()) return cohortPatients;
-    const q = doctorSearchQuery.toLowerCase();
-    return cohortPatients.filter((p: ConnectedPatient) => {
-      const name = p.patient?.full_name?.toLowerCase() || '';
-      const email = p.patient?.email?.toLowerCase() || '';
-      return name.includes(q) || email.includes(q);
-    });
-  }, [cohortPatients, doctorSearchQuery]);
-
   const activePatientId =
     searchParams.get('patient_id')
       ? Number(searchParams.get('patient_id'))
       : (cohortPatients[0]?.patient?.id ?? null);
+
+  const filteredDoctorPatients = useMemo(() => {
+    if (!cohortPatients.length) return [];
+    let list = [...cohortPatients];
+    if (doctorSearchQuery.trim()) {
+      const q = doctorSearchQuery.toLowerCase();
+      list = list.filter((p: ConnectedPatient) => {
+        const name = p.patient?.full_name?.toLowerCase() || '';
+        const email = p.patient?.email?.toLowerCase() || '';
+        return name.includes(q) || email.includes(q);
+      });
+    }
+    // Always pin active patient to the very top of the list
+    if (activePatientId) {
+      list.sort((a, b) => {
+        if (a.patient?.id === activePatientId) return -1;
+        if (b.patient?.id === activePatientId) return 1;
+        return 0;
+      });
+    }
+    return list;
+  }, [cohortPatients, doctorSearchQuery, activePatientId]);
 
   // Auto-collapse the sidebar when visiting the profile page, and expand it elsewhere
   useEffect(() => {
@@ -812,42 +825,56 @@ export function AppShell() {
                         ) : filteredDoctorPatients.length === 0 ? (
                           <div className="sidebar-cohort-empty">No patients found</div>
                         ) : (
-                          filteredDoctorPatients.map((p: ConnectedPatient) => {
-                            const isSelected = activePatientId === p.patient?.id;
-                            return (
+                          <>
+                            {filteredDoctorPatients.slice(0, mobileCohortLimit).map((p: ConnectedPatient) => {
+                              const isSelected = activePatientId === p.patient?.id;
+                              return (
+                                <button
+                                  key={p.connection_id}
+                                  type="button"
+                                  className={`mobile-patient-btn ${isSelected ? 'active' : ''}`}
+                                  onClick={() => {
+                                    setMobileMenuOpen(false);
+                                    navigate(`/dashboard?patient_id=${p.patient?.id}`);
+                                  }}
+                                >
+                                  <PatientAvatar
+                                    patientId={p.patient?.id}
+                                    name={p.patient?.full_name}
+                                    photoUrl={p.patient?.profile_photo_url}
+                                    size="sm"
+                                    className="sidebar-patient-avatar"
+                                    showActiveDot={isSelected}
+                                  />
+                                  <div className="sidebar-patient-text">
+                                    <span className="sidebar-patient-name">{p.patient?.full_name}</span>
+                                    <span className="sidebar-patient-sub">
+                                      {userRole === 'CARETAKER'
+                                        ? p.can_proxy
+                                          ? 'Proxy Write Access'
+                                          : 'Read-Only View'
+                                        : p.patient?.email}
+                                    </span>
+                                  </div>
+                                  {isSelected && (
+                                    <span className="mobile-patient-selected-badge">Active</span>
+                                  )}
+                                </button>
+                              );
+                            })}
+
+                            {filteredDoctorPatients.length > mobileCohortLimit && (
                               <button
-                                key={p.connection_id}
                                 type="button"
-                                className={`mobile-patient-btn ${isSelected ? 'active' : ''}`}
-                                onClick={() => {
-                                  setMobileMenuOpen(false);
-                                  navigate(`/dashboard?patient_id=${p.patient?.id}`);
-                                }}
+                                className="mobile-cohort-more-btn"
+                                onClick={() => setMobileCohortLimit((prev) => prev + 12)}
                               >
-                                <PatientAvatar
-                                  patientId={p.patient?.id}
-                                  name={p.patient?.full_name}
-                                  photoUrl={p.patient?.profile_photo_url}
-                                  size="sm"
-                                  className="sidebar-patient-avatar"
-                                  showActiveDot={isSelected}
-                                />
-                                <div className="sidebar-patient-text">
-                                  <span className="sidebar-patient-name">{p.patient?.full_name}</span>
-                                  <span className="sidebar-patient-sub">
-                                    {userRole === 'CARETAKER'
-                                      ? p.can_proxy
-                                        ? 'Proxy Write Access'
-                                        : 'Read-Only View'
-                                      : p.patient?.email}
-                                  </span>
-                                </div>
-                                {isSelected && (
-                                  <span className="mobile-patient-selected-badge">Active</span>
-                                )}
+                                <span>
+                                  Show More ({filteredDoctorPatients.length - mobileCohortLimit} remaining)
+                                </span>
                               </button>
-                            );
-                          })
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
