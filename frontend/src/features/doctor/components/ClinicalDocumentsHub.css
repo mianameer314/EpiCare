@@ -407,3 +407,123 @@
   background: rgba(220, 38, 38, 0.1);
   color: #dc2626;
 }
+
+/* ────────────────────────────────────────────────────
+   Mobile Responsive Adjustments (< 768px)
+   ──────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .clinical-docs-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .clinical-docs-upload-trigger-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .clinical-docs-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .clinical-docs-tabs {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .clinical-docs-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .clinical-docs-tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .clinical-docs-search-wrapper {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .clinical-doc-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 14px !important;
+    gap: 12px !important;
+    border-radius: 18px !important;
+  }
+
+  .clinical-doc-info {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .clinical-doc-type-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .clinical-doc-type-icon svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .clinical-doc-details {
+    flex: 1 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .clinical-doc-name {
+    font-size: 0.92rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.35 !important;
+    margin-bottom: 4px !important;
+  }
+
+  .clinical-doc-meta {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.4 !important;
+    color: #6b7c72 !important;
+  }
+
+  .clinical-doc-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding-top: 10px !important;
+    border-top: 1px solid rgba(45, 90, 63, 0.08) !important;
+    margin-top: 2px !important;
+  }
+
+  .clinical-doc-btn {
+    flex: 1 !important;
+    justify-content: center !important;
+    padding: 8px 12px !important;
+    font-size: 0.78rem !important;
+  }
+
+  .clinical-doc-modal-card {
+    padding: 20px 16px !important;
+    width: 96% !important;
+    border-radius: 20px !important;
+  }
+}

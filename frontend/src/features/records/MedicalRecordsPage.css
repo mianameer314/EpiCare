@@ -350,19 +350,194 @@
   flex-shrink: 0;
 }
 
-/* Responsive adjustments */
+/* ────────────────────────────────────────────────────
+   Mobile Responsive Adjustments (< 768px)
+   Guarantees 100% desktop preservation while rendering
+   cards, filters, and actions in a clean, vertical flow.
+   ──────────────────────────────────────────────────── */
 @media (max-width: 768px) {
+  .medical-records-page {
+    gap: 16px;
+    padding: 0 0 32px 0;
+  }
+
   .records-hero-shell {
-    padding: 24px 20px;
+    padding: 20px 16px;
+    border-radius: 20px;
+    gap: 16px;
   }
+
   .records-hero-title {
-    font-size: 1.6rem;
+    font-size: 1.45rem;
+    line-height: 1.25;
   }
+
+  .records-hero-sub {
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+
   .records-hero-actions {
     width: 100%;
+    flex-direction: column;
+    gap: 8px;
   }
+
   .records-action-btn {
     width: 100%;
     justify-content: center;
+    padding: 9px 14px;
+    font-size: 0.82rem;
+  }
+
+  .records-care-team-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 10px;
+    border-radius: 16px;
+  }
+
+  .records-care-team-info {
+    gap: 10px;
+  }
+
+  .records-doctor-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .records-security-tag {
+    align-self: flex-start;
+    font-size: 0.72rem;
+    padding: 4px 8px;
+  }
+
+  .records-controls-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .clinical-docs-tabs {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .clinical-docs-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .clinical-docs-tab-btn {
+    white-space: nowrap;
+    padding: 6px 12px;
+    font-size: 0.76rem;
+    flex-shrink: 0;
+  }
+
+  .records-filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .records-doctor-filter-wrapper {
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .records-search-wrapper {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  /* Responsive Clinical Document Cards */
+  .clinical-doc-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    padding: 14px !important;
+    gap: 12px !important;
+    border-radius: 18px !important;
+  }
+
+  .clinical-doc-info {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .clinical-doc-type-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .clinical-doc-type-icon svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  .clinical-doc-details {
+    flex: 1 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  .clinical-doc-name {
+    font-size: 0.92rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.35 !important;
+    margin-bottom: 4px !important;
+  }
+
+  .clinical-doc-meta {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.4 !important;
+    color: #6b7c72 !important;
+  }
+
+  .clinical-doc-badge {
+    font-size: 0.68rem !important;
+    padding: 2px 6px !important;
+  }
+
+  .clinical-doc-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    padding-top: 10px !important;
+    border-top: 1px solid rgba(45, 90, 63, 0.08) !important;
+    margin-top: 2px !important;
+  }
+
+  .clinical-doc-btn {
+    flex: 1 !important;
+    justify-content: center !important;
+    padding: 8px 12px !important;
+    font-size: 0.78rem !important;
+    border-radius: 10px !important;
+  }
+
+  .clinical-doc-modal-card {
+    padding: 20px 16px !important;
+    width: 96% !important;
+    border-radius: 20px !important;
   }
 }
