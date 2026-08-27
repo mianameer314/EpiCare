@@ -11,6 +11,13 @@
 @import './styles/bento.css';
 @import './styles/animations.css';
 
+/* Global UI Component Base Styles */
+@import './components/ui/Button.css';
+@import './components/ui/Input.css';
+@import './components/ui/Select.css';
+@import './components/ui/Pagination.css';
+@import './components/ui/ConfirmDialog.css';
+
 /* 
   Base Reset & Normalization 
 */
