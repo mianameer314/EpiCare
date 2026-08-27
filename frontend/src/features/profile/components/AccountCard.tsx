@@ -18,6 +18,7 @@ import { apiClient } from '../../../api/client';
 import { authApi } from '../../../api/auth';
 import { usersApi } from '../../../api/users';
 import { useToast } from '../../../providers/ToastProvider';
+import { validateField, parseBackendError, type ValidationErrors } from '../utils/validation';
 
 interface AccountCardProps {
   user: User | null;
@@ -44,6 +45,7 @@ export function AccountCard({
     phone_number: user?.phone_number || '',
   });
   const [bioError, setBioError] = useState('');
+  const [errors, setErrors] = useState<ValidationErrors>({});
 
   // Media URLs & files
   const [sharedPhotoPreviewUrl, setSharedPhotoPreviewUrl] = useState<string | null>(null);
@@ -129,7 +131,7 @@ export function AccountCard({
 
   const updateBioMutation = useMutation({
     mutationFn: async (payload: {
-      data: { full_name?: string; phone_number?: string };
+      data: { full_name?: string; phone_number?: string | null };
       photo?: File | null;
       removePhoto?: boolean;
       removeLegacyDoctorPhoto?: boolean;
@@ -152,12 +154,15 @@ export function AccountCard({
       setPendingSharedPhotoFile(null);
       setRemovePendingSharedPhoto(false);
       setSharedPhotoError('');
+      setErrors({});
+      setBioError('');
       toast.success('Account profile and photo updated successfully!');
       setIsEditing(false);
     },
     onError: (err: any) => {
-      setBioError(err?.response?.data?.detail || 'Failed to update account information');
-      setSharedPhotoError(err?.message || 'Failed to save profile photo.');
+      const { fieldErrors, generalError } = parseBackendError(err);
+      setErrors(fieldErrors);
+      setBioError(generalError);
     },
   });
 
@@ -178,10 +183,21 @@ export function AccountCard({
   const handleBioSubmit = (e: FormEvent) => {
     e.preventDefault();
     setBioError('');
-    if (!bioForm.full_name.trim()) {
-      setBioError('Full legal name is required');
+    setSharedPhotoError('');
+
+    const formErrors: ValidationErrors = {
+      full_name: validateField('full_name', bioForm.full_name),
+      phone_number: validateField('phone_number', bioForm.phone_number),
+    };
+
+    const activeErrors = Object.entries(formErrors).filter(([_, msg]) => !!msg);
+    if (activeErrors.length > 0) {
+      setErrors(formErrors);
+      setBioError('Please correct the highlighted fields with red warnings below.');
       return;
     }
+
+    setErrors({});
     const hasPhoto = Boolean(
       user?.profile_photo_available ||
       user?.profile_photo_url ||
@@ -190,7 +206,7 @@ export function AccountCard({
     updateBioMutation.mutate({
       data: {
         full_name: bioForm.full_name.trim(),
-        phone_number: (bioForm.phone_number.trim() || null) as any,
+        phone_number: bioForm.phone_number.trim() || null,
       },
       photo: pendingSharedPhotoFile,
       removePhoto: removePendingSharedPhoto && !pendingSharedPhotoFile && hasPhoto,
@@ -212,6 +228,7 @@ export function AccountCard({
     setIsEditing(false);
     setBioError('');
     setSharedPhotoError('');
+    setErrors({});
   };
 
   return (
@@ -382,7 +399,12 @@ export function AccountCard({
               required
               placeholder="e.g. Aashan Khan"
               value={bioForm.full_name}
-              onChange={(e) => setBioForm(p => ({ ...p, full_name: e.target.value }))}
+              error={errors.full_name}
+              onChange={(e) => {
+                const val = e.target.value;
+                setBioForm(p => ({ ...p, full_name: val }));
+                setErrors(prev => ({ ...prev, full_name: validateField('full_name', val) }));
+              }}
             />
             <Input
               id="acc_edit_email"
@@ -393,9 +415,14 @@ export function AccountCard({
             <Input
               id="acc_edit_phone"
               label="Contact Phone Number"
-              placeholder="e.g. +923001234567"
+              placeholder="e.g. 03001234567 or +923001234567"
               value={bioForm.phone_number}
-              onChange={(e) => setBioForm(p => ({ ...p, phone_number: e.target.value }))}
+              error={errors.phone_number}
+              onChange={(e) => {
+                const val = e.target.value;
+                setBioForm(p => ({ ...p, phone_number: val }));
+                setErrors(prev => ({ ...prev, phone_number: validateField('phone_number', val) }));
+              }}
             />
             <Input
               id="acc_edit_role"

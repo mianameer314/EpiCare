@@ -20,7 +20,7 @@ import {
   DOCTOR_TIME_OPTIONS,
   DOCTOR_CONSULTATION_OPTIONS,
 } from '../utils/constants';
-import { validateField, type ValidationErrors } from '../utils/validation';
+import { validateField, parseBackendError, type ValidationErrors } from '../utils/validation';
 import { isDoctorDirtyCheck } from '../utils/profileUtils';
 import { NeumorphicMultiSelect, NeumorphicRangeSelect } from './NeumorphicSelects';
 
@@ -123,6 +123,9 @@ export function DoctorProfileCard({
       setIsEditing(false);
     },
     onError: (err: any) => {
+      const { fieldErrors, generalError } = parseBackendError(err);
+      setErrors(fieldErrors);
+      setProfileError(generalError || err?.message || 'Unable to save the doctor profile and files.');
       setUploadError(err?.message || 'Unable to save the doctor profile and files.');
     },
   });

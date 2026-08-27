@@ -1,4 +1,6 @@
 export interface ValidationErrors {
+  full_name?: string;
+  phone_number?: string;
   date_of_birth?: string;
   blood_type?: string;
   city?: string;
@@ -22,6 +24,21 @@ export const validateField = (fieldName: keyof ValidationErrors, value: string):
   const trimmed = value ? value.trim() : '';
 
   switch (fieldName) {
+    case 'full_name': {
+      if (!trimmed) return 'Full legal name is required';
+      if (trimmed.length > 150) return 'Name must be 150 characters or fewer';
+      return '';
+    }
+
+    case 'phone_number': {
+      if (!trimmed) return '';
+      const clean = trimmed.replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(clean)) {
+        return 'Please enter a valid phone number (e.g. 03001234567 or +923001234567)';
+      }
+      return '';
+    }
+
     case 'date_of_birth': {
       if (!trimmed) return 'Date of birth is required';
       const dateObj = new Date(trimmed);
@@ -44,16 +61,18 @@ export const validateField = (fieldName: keyof ValidationErrors, value: string):
 
     case 'emergency_contact_phone': {
       if (!trimmed) return '';
-      if (!/^\+?[1-9]\d{6,14}$/.test(trimmed)) {
-        return 'Must be a valid international phone format (e.g. +923001234567)';
+      const clean = trimmed.replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(clean)) {
+        return 'Must be a valid phone format (e.g. 03001234567 or +923001234567)';
       }
       return '';
     }
 
     case 'crisis_phone_number': {
       if (!trimmed) return '';
-      if (!/^\+?[1-9]\d{6,14}$/.test(trimmed)) {
-        return 'Must be a valid 24/7 crisis phone format (e.g. +923001234567)';
+      const clean = trimmed.replace(/[\s-]/g, '');
+      if (!/^\+?[0-9]{7,15}$/.test(clean)) {
+        return 'Must be a valid 24/7 crisis phone format (e.g. 03001234567 or +923001234567)';
       }
       return '';
     }
@@ -117,8 +136,8 @@ export function parseBackendError(err: any): { fieldErrors: ValidationErrors; ge
   const fieldErrors: ValidationErrors = {};
   let generalError = '';
 
-  if (err?.response?.data?.detail) {
-    const detail = err.response.data.detail;
+  const detail = err?.data?.detail || err?.response?.data?.detail;
+  if (detail) {
     if (Array.isArray(detail)) {
       detail.forEach((item: any) => {
         const field = item.loc?.[item.loc.length - 1];
@@ -129,6 +148,10 @@ export function parseBackendError(err: any): { fieldErrors: ValidationErrors; ge
     } else if (typeof detail === 'string') {
       generalError = detail;
     }
+  } else if (err?.data?.error?.message) {
+    generalError = err.data.error.message;
+  } else if (err?.error?.message) {
+    generalError = err.error.message;
   } else {
     generalError = err?.message || 'Request validation failed. Please check the highlighted fields.';
   }

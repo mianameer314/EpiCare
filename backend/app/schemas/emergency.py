@@ -1,7 +1,9 @@
 """
 Emergency schemas — contacts, SOS trigger, and delivery state.
 """
-from pydantic import Field
+import re
+from typing import Any
+from pydantic import Field, field_validator
 
 from app.schemas.base import StrictDatetime, StrictModel
 
@@ -11,8 +13,17 @@ class EmergencyContactCreate(StrictModel):
 
     name: str = Field(..., min_length=1, max_length=150)
     relationship: str = Field(..., min_length=1, max_length=100)
-    phone_number: str = Field(..., pattern=r"^\+?[1-9]\d{1,14}$", min_length=7, max_length=30)
+    phone_number: str = Field(..., pattern=r"^\+?[0-9]{7,20}$", min_length=7, max_length=30)
     is_primary: bool = False
+
+    @field_validator("phone_number", mode="before")
+    def clean_phone_number(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return v
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 class EmergencyContactUpdate(StrictModel):
@@ -20,8 +31,17 @@ class EmergencyContactUpdate(StrictModel):
 
     name: str | None = None
     relationship: str | None = None
-    phone_number: str | None = Field(None, pattern=r"^\+?[1-9]\d{1,14}$", min_length=7, max_length=30)
+    phone_number: str | None = Field(None, pattern=r"^\+?[0-9]{7,20}$", min_length=7, max_length=30)
     is_primary: bool | None = None
+
+    @field_validator("phone_number", mode="before")
+    def clean_phone_number(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 class EmergencyContactOut(StrictModel):

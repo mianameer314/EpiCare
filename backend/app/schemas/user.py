@@ -1,10 +1,11 @@
 """
 User schemas — authentication, registration, and profile management.
 """
+import re
 from datetime import datetime
-
-from pydantic import EmailStr, Field, BeforeValidator
 from typing import Annotated, Any, Literal
+
+from pydantic import EmailStr, Field, BeforeValidator, field_validator
 
 from app.schemas.base import StrictDatetime, StrictModel
 from app.models.enums import UserRole
@@ -33,7 +34,7 @@ class UserRegister(StrictModel):
 
     email: EmailStr
     password: str = Field(..., min_length=8)
-    phone_number: str = Field(..., pattern=r"^\+?[1-9]\d{1,14}$", min_length=10, max_length=15)
+    phone_number: str = Field(..., pattern=r"^\+?[0-9]{7,15}$", min_length=7, max_length=20)
     full_name: str = Field(..., min_length=1, max_length=150)
     role: PublicRole = Field(default=UserRole.PATIENT)
     
@@ -41,6 +42,15 @@ class UserRegister(StrictModel):
     pmdc_number: str | None = Field(None, description="Required if role is DOCTOR")
     certificate_base64: str | None = Field(None, description="Base64 encoded PMDC certificate/card (Required if role is DOCTOR)")
     certificate_name: str | None = Field(None, description="Original filename of PMDC certificate")
+
+    @field_validator("phone_number", mode="before")
+    def clean_phone_number(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return v
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 # ------------------------------------------------------------------
@@ -62,7 +72,16 @@ class UserProfileUpdate(StrictModel):
     """User updating their own account fields."""
 
     full_name: str | None = Field(None, min_length=1, max_length=150)
-    phone_number: str | None = Field(None, pattern=r"^\+?[1-9]\d{1,14}$", min_length=10, max_length=15)
+    phone_number: str | None = Field(None, pattern=r"^\+?[0-9]{7,15}$", min_length=7, max_length=20)
+
+    @field_validator("phone_number", mode="before")
+    def clean_phone_number(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 # ------------------------------------------------------------------

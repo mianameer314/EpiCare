@@ -1,6 +1,7 @@
+import re
 from datetime import date
 from decimal import Decimal
-from typing import Optional, Literal
+from typing import Optional, Literal, Any
 
 from zoneinfo import available_timezones
 
@@ -21,10 +22,19 @@ class PatientProfileCreate(StrictModel):
     primary_diagnosis: Optional[str] = Field(None, max_length=100)
     emergency_contact_name: Optional[str] = Field(None, max_length=150)
     emergency_contact_relation: Optional[str] = Field(None, max_length=100)
-    emergency_contact_phone: Optional[str] = Field(None, pattern=r"^\+?[1-9]\d{1,14}$", max_length=30)
+    emergency_contact_phone: Optional[str] = Field(None, pattern=r"^\+?[0-9]{7,20}$", max_length=30)
     known_triggers: Optional[list[str]] = None
     notes: Optional[str] = None
     timezone: Optional[str] = Field("UTC", max_length=64)
+
+    @field_validator("emergency_contact_phone", mode="before")
+    def clean_emergency_phone(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
     @field_validator("timezone")
     def validate_timezone(cls, v: str | None) -> str | None:
@@ -41,10 +51,19 @@ class PatientProfileUpdate(StrictModel):
     primary_diagnosis: Optional[str] = Field(None, max_length=100)
     emergency_contact_name: Optional[str] = Field(None, max_length=150)
     emergency_contact_relation: Optional[str] = Field(None, max_length=100)
-    emergency_contact_phone: Optional[str] = Field(None, pattern=r"^\+?[1-9]\d{1,14}$", max_length=30)
+    emergency_contact_phone: Optional[str] = Field(None, pattern=r"^\+?[0-9]{7,20}$", max_length=30)
     known_triggers: Optional[list[str]] = None
     notes: Optional[str] = None
     timezone: Optional[str] = Field(None, max_length=64)
+
+    @field_validator("emergency_contact_phone", mode="before")
+    def clean_emergency_phone(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
     @field_validator("timezone")
     def validate_timezone(cls, v: str | None) -> str | None:
@@ -166,12 +185,30 @@ class DoctorProfileOut(StrictModel):
 
 class CaretakerProfileCreate(StrictModel):
     relationship_to_patient: Optional[str] = Field(None, max_length=100)
-    crisis_phone_number: Optional[str] = Field(None, max_length=30)
+    crisis_phone_number: Optional[str] = Field(None, pattern=r"^\+?[0-9]{7,20}$", max_length=30)
+
+    @field_validator("crisis_phone_number", mode="before")
+    def clean_crisis_phone(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 class CaretakerProfileUpdate(StrictModel):
     relationship_to_patient: Optional[str] = Field(None, max_length=100)
-    crisis_phone_number: Optional[str] = Field(None, max_length=30)
+    crisis_phone_number: Optional[str] = Field(None, pattern=r"^\+?[0-9]{7,20}$", max_length=30)
+
+    @field_validator("crisis_phone_number", mode="before")
+    def clean_crisis_phone(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            return re.sub(r"[\s\-()]", "", v)
+        return v
 
 
 class CaretakerProfileOut(StrictModel):

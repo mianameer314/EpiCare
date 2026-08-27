@@ -351,6 +351,16 @@ async def reset_user_password(db: AsyncSession, user: User, otp: str, new_passwo
 async def update_profile(db: AsyncSession, user: User, data: UserProfileUpdate) -> User:
     """Update the current user's own profile fields."""
     update_data = data.model_dump(exclude_unset=True)
+    if "phone_number" in update_data and update_data["phone_number"] is not None:
+        new_phone = update_data["phone_number"]
+        if new_phone != user.phone_number:
+            existing = await get_user_by_phone(db, new_phone)
+            if existing and existing.id != user.id:
+                from fastapi import HTTPException, status
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Phone number is already registered to another account",
+                )
     for field, value in update_data.items():
         setattr(user, field, value)
     await db.commit()
