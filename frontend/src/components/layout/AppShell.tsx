@@ -703,14 +703,15 @@ export function AppShell() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
                 onClick={() => setMobileMenuOpen(false)}
               />
               <motion.nav
-                className="mobile-menu glass-panel"
-                initial={{ opacity: 0, y: -20, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -20, scale: 0.98 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="mobile-menu"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
                 aria-label="Mobile navigation"
               >
                 {/* ── Mobile User Header ── */}
