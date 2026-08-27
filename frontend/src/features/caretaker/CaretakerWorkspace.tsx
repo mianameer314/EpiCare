@@ -40,9 +40,6 @@ function getAudioContext(): AudioContext | null {
         sharedAudioCtx = new AudioCtxClass();
       }
     }
-    if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-      sharedAudioCtx.resume().catch(() => { });
-    }
     return sharedAudioCtx;
   } catch {
     return null;
@@ -51,9 +48,18 @@ function getAudioContext(): AudioContext | null {
 
 if (typeof window !== 'undefined') {
   const unlockAudio = () => {
-    const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => { });
+    try {
+      if (!sharedAudioCtx) {
+        const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtxClass) {
+          sharedAudioCtx = new AudioCtxClass();
+        }
+      }
+      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+        sharedAudioCtx.resume().catch(() => { });
+      }
+    } catch {
+      // Ignored
     }
   };
   window.addEventListener('click', unlockAudio, { once: true });
