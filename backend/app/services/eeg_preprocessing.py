@@ -61,6 +61,7 @@ class PreprocessingResult:
     universal_route: str
     montage_style: str
     warnings: list[str] = field(default_factory=list)
+    channel_powers: np.ndarray | None = None  # [N, 19] float32 per-electrode physical RMS power
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -664,9 +665,15 @@ def _preprocess_block(payload: dict[str, Any]) -> dict[str, Any]:
         assets,
     )
 
+    # Physical electrode RMS power per 10s window across the 19 canonical leads
+    usable_samples = len(model_inputs) * WINDOW_SAMPLES
+    data_usable = data[:, :usable_samples].reshape(19, len(model_inputs), WINDOW_SAMPLES)
+    channel_powers = np.mean(data_usable ** 2, axis=-1).T.astype(np.float32)  # [N, 19]
+
     return {
         "model_inputs": model_inputs.tobytes(),
         "model_shape": list(model_inputs.shape),
+        "channel_powers": channel_powers.tobytes(),
         "sampling_rate": CONTRACT_SAMPLING_RATE,
         "window_seconds": WINDOW_SECONDS,
         "windows_count": int(len(model_inputs)),
@@ -682,6 +689,13 @@ def _decode_result(payload: dict[str, Any]) -> PreprocessingResult:
         dtype=np.float32,
     ).reshape(payload["model_shape"])
 
+    channel_powers = None
+    if "channel_powers" in payload:
+        channel_powers = np.frombuffer(
+            payload["channel_powers"],
+            dtype=np.float32,
+        ).reshape(int(payload["windows_count"]), 19)
+
     return PreprocessingResult(
         model_inputs=model_inputs,
         sampling_rate=int(payload["sampling_rate"]),
@@ -690,6 +704,7 @@ def _decode_result(payload: dict[str, Any]) -> PreprocessingResult:
         universal_route=str(payload["universal_route"]),
         montage_style=str(payload["montage_style"]),
         warnings=list(payload.get("warnings", [])),
+        channel_powers=channel_powers,
     )
 
 

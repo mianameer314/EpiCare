@@ -467,7 +467,7 @@ async def analyze_session(
     from app.services.spatial_localization import compute_spatial_localization
     try:
         spatial = compute_spatial_localization(
-            preprocessed.model_inputs,
+            preprocessed.channel_powers if preprocessed.channel_powers is not None else preprocessed.model_inputs,
             inference.window_probabilities,
             inference.threshold,
         )

@@ -53,7 +53,7 @@ def compute_spatial_localization(
     - threshold: decision boundary for seizure identification
     """
     x = np.asarray(spectrogram_windows, dtype=np.float32)
-    if x.ndim != 4 or x.shape[-1] != 19:
+    if not (x.ndim in (2, 4) and x.shape[-1] == 19):
         return _synthetic_fallback_localization()
 
     N = x.shape[0]
@@ -69,7 +69,10 @@ def compute_spatial_localization(
 
     # 2. Extract power per channel during seizure windows
     active_windows = x[seizure_mask]
-    channel_energy = np.mean(np.abs(active_windows), axis=(0, 1, 2))
+    if active_windows.ndim == 2:
+        channel_energy = np.mean(active_windows, axis=0)  # [19]
+    else:
+        channel_energy = np.mean(np.abs(active_windows), axis=(0, 1, 2))
 
     max_energy = float(np.max(channel_energy)) if np.max(channel_energy) > 0 else 1.0
     min_energy = float(np.min(channel_energy))
