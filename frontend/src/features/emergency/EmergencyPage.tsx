@@ -92,7 +92,7 @@ export function EmergencyPage() {
     queryKey: ['emergency', 'sos-history', page, pageSize, statusFilter],
     queryFn: () =>
       emergencyApi.getSOSEvents({
-        skip: (page - 1) * pageSize,
+        skip: Math.max(0, (page - 1) * pageSize),
         limit: pageSize,
         status: statusFilter === 'ALL' ? undefined : statusFilter,
       }),
@@ -292,7 +292,7 @@ export function EmergencyPage() {
                 className={`sos-status-tab ${statusFilter === tab ? 'active' : ''}`}
                 onClick={() => {
                   setStatusFilter(tab);
-                  setPage(0);
+                  setPage(1);
                 }}
               >
                 {tab === 'ALL' ? 'All Incidents' : tab.charAt(0) + tab.slice(1).toLowerCase()}
