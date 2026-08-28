@@ -127,7 +127,7 @@ export function MedicationsPage() {
 
   const { data: logsData, isLoading: logsLoading } = useQuery({
     queryKey: ['medications', 'logs'],
-    queryFn: () => medicationsApi.getLogs({ limit: 50 }),
+    queryFn: () => medicationsApi.getLogs({ limit: 200 }),
   });
 
   const medications = medsData?.items || [];

@@ -1,6 +1,7 @@
 """
 Admin service — User management, doctor verification, and platform metrics.
 """
+from typing import Any
 from typing import Sequence
 from fastapi import HTTPException, status
 from sqlalchemy import select, func, update
@@ -57,7 +58,14 @@ async def get_pending_doctors(db: AsyncSession) -> Sequence[DoctorProfile]:
     return result.scalars().all()
 
 
-async def verify_doctor(db: AsyncSession, doctor_user_id: int, data: DoctorVerificationUpdate) -> DoctorProfile:
+_active_bg_tasks: set = set()
+
+async def verify_doctor(
+    db: AsyncSession,
+    doctor_user_id: int,
+    data: DoctorVerificationUpdate,
+    background_tasks: Any | None = None,
+) -> DoctorProfile:
     """Approve or reject a doctor's PMDC verification."""
     result = await db.execute(
         select(DoctorProfile).where(DoctorProfile.user_id == doctor_user_id)
@@ -79,14 +87,24 @@ async def verify_doctor(db: AsyncSession, doctor_user_id: int, data: DoctorVerif
         try:
             doctor_user = await get_user_details(db, doctor_user_id)
             from app.services.email import send_doctor_approval_email
-            import asyncio
-            asyncio.create_task(
-                send_doctor_approval_email(
+            if background_tasks:
+                background_tasks.add_task(
+                    send_doctor_approval_email,
                     email=doctor_user.email,
                     doctor_name=doctor_user.full_name,
                     pmdc_number=profile.pmdc_number or "N/A"
                 )
-            )
+            else:
+                import asyncio
+                task = asyncio.create_task(
+                    send_doctor_approval_email(
+                        email=doctor_user.email,
+                        doctor_name=doctor_user.full_name,
+                        pmdc_number=profile.pmdc_number or "N/A"
+                    )
+                )
+                _active_bg_tasks.add(task)
+                task.add_done_callback(_active_bg_tasks.discard)
         except Exception as e:
             import logging
             logging.getLogger(__name__).error(f"Failed to trigger doctor approval email: {e}")

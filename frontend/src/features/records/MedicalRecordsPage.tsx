@@ -227,7 +227,9 @@ export function MedicalRecordsPage() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', doc.file_name || `${doc.title}.pdf`);
+      const rawName = doc.file_name || `${doc.title}.pdf`;
+      const safeFilename = rawName.replace(/[/\\?%*:|"<>]/g, '-');
+      link.setAttribute('download', safeFilename);
       document.body.appendChild(link);
       link.click();
       link.remove();

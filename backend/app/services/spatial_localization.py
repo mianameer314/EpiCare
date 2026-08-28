@@ -52,12 +52,13 @@ def compute_spatial_localization(
     - window_probabilities: list of length N (optional ONNX seizure probabilities)
     - threshold: decision boundary for seizure identification
     """
-    x = np.asarray(spectrogram_windows, dtype=np.float32)
+    x = np.nan_to_num(np.asarray(spectrogram_windows, dtype=np.float32), nan=0.0, posinf=1.0, neginf=-1.0)
     if not (x.ndim in (2, 4) and x.shape[-1] == 19):
         return _synthetic_fallback_localization()
 
     N = x.shape[0]
     probs = np.asarray(window_probabilities, dtype=np.float32) if window_probabilities and len(window_probabilities) == N else np.full(N, 0.5, dtype=np.float32)
+    probs = np.nan_to_num(probs, nan=0.5, posinf=1.0, neginf=0.0)
 
     # 1. Identify high-risk / positive seizure windows
     seizure_mask = probs >= threshold
@@ -74,6 +75,7 @@ def compute_spatial_localization(
     else:
         channel_energy = np.mean(np.abs(active_windows), axis=(0, 1, 2))
 
+    channel_energy = np.nan_to_num(channel_energy, nan=0.0, posinf=1.0, neginf=0.0)
     max_energy = float(np.max(channel_energy)) if np.max(channel_energy) > 0 else 1.0
     min_energy = float(np.min(channel_energy))
     energy_range = max(1e-5, max_energy - min_energy)

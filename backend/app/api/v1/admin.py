@@ -2,17 +2,30 @@
 Admin routes — System metrics, user management, and doctor verification.
 """
 from typing import List
-from fastapi import APIRouter, Depends, Query, Response, status, Header, HTTPException
+from urllib.parse import quote
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Response, status
+from sqlalchemy import select
 
-from app.api.deps import DbDep, CurrentUser, RoleChecker
-from app.models.enums import UserRole
-from app.schemas.user import UserOut
-from app.schemas.profiles import DoctorProfileOut
-from app.schemas.admin import AdminDashboardMetricsOut, UserStatusUpdate, DoctorVerificationUpdate
-from app.services import admin as admin_service
+from app.api.deps import CurrentUser, DbDep, RoleChecker
+from app.api.pagination import (
+    PaginationParams,
+    apply_pagination,
+    create_paginated_response,
+    get_pagination_params,
+    get_total_count,
+)
 from app.core.config import settings
+from app.models.doctor_profile import DoctorProfile
+from app.models.enums import UserRole
+from app.models.user import User
+from app.schemas.admin import AdminDashboardMetricsOut, DoctorVerificationUpdate, UserStatusUpdate
+from app.schemas.common import PaginatedResponse
+from app.schemas.profiles import DoctorProfileOut
+from app.schemas.user import UserOut
+from app.services import admin as admin_service
 from app.services import doctor_profile as doctor_service
 from app.services.storage.service import get_storage_service
+from app.services.storage.validator import sanitize_filename
 
 # Enforce Admin Role for all routes in this router
 RequireAdmin = Depends(RoleChecker([UserRole.ADMIN]))
@@ -22,6 +35,7 @@ router = APIRouter(
     tags=["🛡️ Admin - Platform Management"],
     dependencies=[RequireAdmin]
 )
+
 
 @router.get(
     "/dashboard/metrics",
@@ -33,12 +47,6 @@ async def get_metrics(db: DbDep):
     """Live system metrics."""
     return await admin_service.get_platform_metrics(db)
 
-
-from app.api.pagination import PaginationParams, get_pagination_params, get_total_count, apply_pagination, create_paginated_response
-from app.schemas.common import PaginatedResponse
-from sqlalchemy import select
-from app.models.user import User
-from app.models.doctor_profile import DoctorProfile
 
 @router.get(
     "/users",
@@ -117,10 +125,6 @@ async def get_pending_doctors(
     return create_paginated_response(items, total, params.skip, params.limit)
 
 
-from urllib.parse import quote
-from app.services.storage.validator import sanitize_filename
-
-
 @router.get(
     "/doctors/{user_id}/pmdc-certificate",
     summary="View doctor PMDC certificate",
@@ -154,15 +158,21 @@ async def view_doctor_certificate(user_id: int, db: DbDep):
     summary="Verify Doctor PMDC",
     description="Approve or reject a doctor's PMDC verification request.",
 )
-async def verify_doctor(user_id: int, data: DoctorVerificationUpdate, db: DbDep):
+async def verify_doctor(
+    user_id: int,
+    data: DoctorVerificationUpdate,
+    db: DbDep,
+    background_tasks: BackgroundTasks,
+):
     """Verify doctor."""
-    return await admin_service.verify_doctor(db, user_id, data)
+    return await admin_service.verify_doctor(db, user_id, data, background_tasks=background_tasks)
 
 
 # --- Diagnostics Router (Protected by X-Admin-Key instead of JWT) ---
 def verify_admin_key(x_admin_key: str | None = Header(default=None)):
     if not x_admin_key or x_admin_key != settings.ADMIN_API_KEY:
         raise HTTPException(status_code=401, detail="Invalid admin key")
+
 
 diagnostics_router = APIRouter(
     prefix="/admin/health", 
@@ -178,4 +188,3 @@ diagnostics_router = APIRouter(
 async def get_diagnostics(db: DbDep):
     from app.services.diagnostics import build_diagnostics
     return await build_diagnostics(db)
-
