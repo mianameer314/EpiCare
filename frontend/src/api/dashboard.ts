@@ -51,16 +51,19 @@ export const dashboardApi = {
 
   getRecentSessions: async (page = 1, perPage = 5): Promise<PaginatedSessions> => {
     try {
-      const res = await apiClient.get<any>(`/eeg/sessions?page=${page}&per_page=${perPage}`);
+      const skip = Math.max(0, (page - 1) * perPage);
+      const res = await apiClient.get<any>(`/eeg/sessions?skip=${skip}&limit=${perPage}`);
       if (Array.isArray(res)) {
         return { items: res, total: res.length, page: 1, per_page: perPage, total_pages: 1 };
       }
+      const total = res?.total || 0;
+      const totalPages = Math.ceil(total / perPage) || 1;
       return {
         items: res?.items || [],
-        total: res?.total || 0,
-        page: res?.page || 1,
+        total: total,
+        page: res?.page || page,
         per_page: res?.per_page || perPage,
-        total_pages: res?.total_pages || 1,
+        total_pages: totalPages,
       };
     } catch {
       return { items: [], total: 0, page: 1, per_page: perPage, total_pages: 0 };
