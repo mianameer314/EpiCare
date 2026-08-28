@@ -338,7 +338,7 @@ class FirebaseSOSProvider(BaseSOSProvider):
                     messaging.send(msg)
                     logger.info(f"Firebase Push Notification sent to caretaker {ct.full_name}")
                     results[key] = DeliveryStatus.SENT
-                except FirebaseError as e:
+                except Exception as e:
                     logger.error(f"Firebase push failed for {ct.full_name}: {e}")
                     results[key] = DeliveryStatus.FAILED
             else:

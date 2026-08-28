@@ -69,7 +69,8 @@ class FeatureEngine:
         features["sleep_log_count_7d"] = len(sleep_7d)
         if len(sleep_7d) > 0:
             features["avg_sleep_hours_7d"] = round(sum(s.duration_minutes for s in sleep_7d) / 60.0 / len(sleep_7d), 1)
-            features["avg_sleep_quality_7d"] = round(sum(s.quality for s in sleep_7d) / len(sleep_7d), 1)
+            valid_qualities = [s.quality for s in sleep_7d if s.quality is not None]
+            features["avg_sleep_quality_7d"] = round(sum(valid_qualities) / len(valid_qualities), 1) if valid_qualities else 0.0
             if len(sleep_7d) >= 2:
                 durations = [s.duration_minutes / 60.0 for s in sleep_7d]
                 features["sleep_consistency_7d"] = round(statistics.stdev(durations), 2)
@@ -170,13 +171,20 @@ class FeatureEngine:
         features["manual_seizure_count_7d"] = sum(1 for ts in sz_30d_logs if ts >= d7)
         data_source_timestamps["manual_seizure_logs"] = sz_30d_logs[0].isoformat() if sz_30d_logs else None
         
+        def _to_utc(dt: datetime | None) -> datetime | None:
+            if dt is None:
+                return None
+            if dt.tzinfo is None:
+                return dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+
         if sz_30d_logs:
-            features["days_since_last_manual_seizure"] = (now - sz_30d_logs[0]).days
+            features["days_since_last_manual_seizure"] = (now - _to_utc(sz_30d_logs[0])).days
         else:
             # Check all-time last seizure if none in past 30 days
             last_sz = (await db.execute(select(ManualSeizureLog.occurred_at).where(ManualSeizureLog.user_id == user_id).order_by(ManualSeizureLog.occurred_at.desc()).limit(1))).scalar_one_or_none()
             if last_sz:
-                features["days_since_last_manual_seizure"] = (now - last_sz).days
+                features["days_since_last_manual_seizure"] = (now - _to_utc(last_sz)).days
                 data_source_timestamps["manual_seizure_logs"] = last_sz.isoformat()
             else:
                 features["days_since_last_manual_seizure"] = 9999

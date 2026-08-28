@@ -45,6 +45,24 @@ _GREEN_BORDER  = ( 34, 197,  94)  # #22c55e
 _GREEN_TEXT    = ( 21, 128,  61)  # #15803d
 
 
+def _safe_latin1(text: Any) -> str:
+    if text is None:
+        return ""
+    if not isinstance(text, str):
+        text = str(text)
+    # Map common non-Latin-1 typographical characters to ASCII equivalents
+    replacements = {
+        "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+        "\u2014": "-", "\u2013": "-", "\u2022": "*", "\u2026": "...",
+        "\u00a0": " ", "\u2122": "TM", "\u00ae": "(R)", "\u00a9": "(C)",
+        "\u2070": "0", "\u00b9": "1", "\u00b2": "2", "\u00b3": "3",
+    }
+    for orig, rep in replacements.items():
+        text = text.replace(orig, rep)
+    # Strip or replace any remaining unencodable characters (e.g. emojis)
+    return text.encode("latin-1", errors="replace").decode("latin-1")
+
+
 def _strip_html(text: str) -> str:
     if not text:
         return ""
@@ -57,7 +75,7 @@ def _strip_html(text: str) -> str:
             .replace("&#39;", "'")
             .replace("&quot;", '"')
     )
-    return " ".join(text.split())
+    return _safe_latin1(" ".join(text.split()))
 
 
 class ClinicalDossierPDF(FPDF):
@@ -186,7 +204,7 @@ class ClinicalDossierPDF(FPDF):
         self.set_text_color(*_TEXT_MAIN)
         for i, (w, v) in enumerate(zip(col_widths, values)):
             last = i == len(values) - 1
-            self.cell(w, 5, str(v), border=1, fill=True,
+            self.cell(w, 5, _safe_latin1(v), border=1, fill=True,
                       new_x="LMARGIN" if last else "RIGHT",
                       new_y="NEXT"    if last else "TOP")
 

@@ -19,7 +19,7 @@ async function tryBrowserGPS(): Promise<GeoLocationResult | null> {
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        if (pos?.coords?.latitude && pos?.coords?.longitude) {
+        if (pos?.coords?.latitude != null && pos?.coords?.longitude != null) {
           resolve({
             latitude: pos.coords.latitude,
             longitude: pos.coords.longitude,
@@ -48,7 +48,7 @@ async function tryIPGeolocation(): Promise<GeoLocationResult | null> {
     clearTimeout(timeoutId);
     if (!resp.ok) return null;
     const data = await resp.json();
-    if (data.success && data.latitude && data.longitude) {
+    if (data.success && data.latitude != null && data.longitude != null) {
       return {
         latitude: data.latitude,
         longitude: data.longitude,

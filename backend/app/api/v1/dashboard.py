@@ -116,7 +116,14 @@ async def get_dashboard_stats(db: DbDep, target_user_id: TargetPatientIdForRead)
     )
     latest_eeg_date = latest_eeg.scalar()
 
-    dates = [d for d in (latest_manual_date, latest_eeg_date) if d is not None]
+    def _to_utc(dt: datetime | None) -> datetime | None:
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    dates = [_to_utc(d) for d in (latest_manual_date, latest_eeg_date) if d is not None]
     days_since_last_seizure = None
     if dates:
         most_recent = max(dates)
