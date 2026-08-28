@@ -42,11 +42,13 @@ class S3StorageProvider(StorageProvider):
         self.client = boto3.client(**client_kwargs)
 
     def save(self, file_bytes: bytes, key: str) -> str:
+        key = key.lstrip("/")
         self.client.put_object(Bucket=self.bucket, Key=key, Body=file_bytes)
         logger.info("stored_s3_file", extra={"bucket": self.bucket, "key": key, "bytes": len(file_bytes)})
         return key
 
     def delete(self, key: str) -> bool:
+        key = key.lstrip("/")
         try:
             self.client.head_object(Bucket=self.bucket, Key=key)
         except ClientError as exc:
@@ -60,19 +62,31 @@ class S3StorageProvider(StorageProvider):
         return True
 
     def exists(self, key: str) -> bool:
+        key = key.lstrip("/")
         try:
             self.client.head_object(Bucket=self.bucket, Key=key)
             return True
         except ClientError as exc:
             error_code = str(exc.response.get("Error", {}).get("Code", ""))
             if error_code in {"403", "404", "NoSuchKey", "NotFound"}:
-                return False
+                from pathlib import Path
+                return (Path(settings.LOCAL_STORAGE_PATH) / key).exists()
             raise
 
     def read(self, key: str) -> bytes:
-        response = self.client.get_object(Bucket=self.bucket, Key=key)
-        body = response["Body"]
+        key = key.lstrip("/")
         try:
-            return body.read()
-        finally:
-            body.close()
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+            body = response["Body"]
+            try:
+                return body.read()
+            finally:
+                body.close()
+        except Exception as exc:
+            from pathlib import Path
+            local_fallback = Path(settings.LOCAL_STORAGE_PATH) / key
+            if local_fallback.exists():
+                logger.info("Found file on local disk fallback: %s", local_fallback)
+                return local_fallback.read_bytes()
+            logger.error("s3_read_failed key=%s bucket=%s error=%s", key, self.bucket, exc)
+            raise

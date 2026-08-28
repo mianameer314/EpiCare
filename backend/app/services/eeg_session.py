@@ -370,13 +370,14 @@ async def analyze_session(
     storage = get_storage_service()
     try:
         file_bytes = storage.read(session.stored_path)
-    except Exception:
-        await _set_failed(db, session, "Stored file missing from disk")
+    except Exception as exc:
+        logger.error("storage_read_failed for session %s (key: %s): %s", session.id, session.stored_path, exc)
+        await _set_failed(db, session, f"Stored file could not be read: {exc}")
         raise error_response(
             code="STORAGE_READ_FAILED",
-            message="The stored EEG file could not be read.",
+            message=f"The stored EEG file could not be read: {exc}",
             status_code=500,
-        ) from None
+        ) from exc
 
     # 1) Read + validate -------------------------------------------
     await _set_status(db, session, EegSessionStatus.VALIDATING)
