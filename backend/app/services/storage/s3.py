@@ -1,9 +1,10 @@
 """S3-compatible object storage provider for Railway and production deployments."""
 from __future__ import annotations
-
+from typing import Any
 import logging
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from app.core.config import settings
@@ -21,11 +22,18 @@ class S3StorageProvider(StorageProvider):
         if not settings.AWS_ACCESS_KEY_ID or not settings.AWS_SECRET_ACCESS_KEY:
             raise RuntimeError("AWS credentials must be configured when STORAGE_PROVIDER=s3")
 
-        client_kwargs: dict[str, str] = {
+        boto_config = Config(
+            connect_timeout=10,
+            read_timeout=60,
+            retries={"max_attempts": 3, "mode": "standard"},
+        )
+
+        client_kwargs: dict[str, Any] = {
             "service_name": "s3",
-            "region_name": settings.AWS_REGION,
+            "region_name": settings.AWS_REGION or "us-east-1",
             "aws_access_key_id": settings.AWS_ACCESS_KEY_ID,
             "aws_secret_access_key": settings.AWS_SECRET_ACCESS_KEY,
+            "config": boto_config,
         }
         if settings.AWS_ENDPOINT_URL:
             client_kwargs["endpoint_url"] = settings.AWS_ENDPOINT_URL

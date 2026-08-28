@@ -256,4 +256,64 @@ export const apiClient = {
     }),
   delete: <T>(endpoint: string, options?: RequestInit) => request<T>(endpoint, { ...options, method: 'DELETE' }),
   getBlob: (endpoint: string, options?: RequestInit) => requestBlob(endpoint, options),
+  upload: <T>(endpoint: string, formData: FormData, onProgress?: (percent: number) => void): Promise<T> => {
+    return new Promise(async (resolve, reject) => {
+      let token = getAccessToken();
+      if (!token) {
+        token = await handleTokenRefresh();
+      }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE_URL}${endpoint}`);
+      xhr.withCredentials = true;
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      }
+
+      const idemKey = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+      xhr.setRequestHeader('X-Idempotency-Key', idemKey);
+
+      if (xhr.upload && onProgress) {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+            onProgress(percent);
+          }
+        };
+      }
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch {
+            resolve({} as T);
+          }
+        } else {
+          let errorData = null;
+          let errorMessage = `Upload failed with status ${xhr.status}`;
+          try {
+            errorData = JSON.parse(xhr.responseText);
+            errorMessage = extractErrorMessage(errorData, errorMessage);
+          } catch {
+            // ignore non-json
+          }
+          reject(new ApiError(xhr.status, errorMessage, errorData));
+        }
+      };
+
+      xhr.onerror = () => {
+        reject(new ApiError(0, 'Network error during file upload. Please check your connection.'));
+      };
+
+      xhr.ontimeout = () => {
+        reject(new ApiError(0, 'Upload timed out. Please verify your connection or try again.'));
+      };
+
+      xhr.timeout = 180000; // 3 minutes timeout for large EEG files
+      xhr.send(formData);
+    });
+  },
 };

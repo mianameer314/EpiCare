@@ -86,18 +86,17 @@ export function EEGUploadZone({ onUploadSuccess, patientUserId }: EEGUploadZoneP
     setErrorMessage('');
 
     try {
-      const interval = setInterval(() => {
-        setUploadProgress((prev) => (prev < 90 ? prev + 15 : prev));
-      }, 150);
-
       const session = await eegApi.uploadEEG(
         selectedFile,
         undefined,
         patientUserId
           ? { patient_user_id: patientUserId, is_shared_with_patient: isSharedWithPatient }
-          : undefined
+          : undefined,
+        (percent) => {
+          setUploadProgress(percent);
+        }
       );
-      clearInterval(interval);
+
       setUploadProgress(100);
       setSuccessSession(session);
       onUploadSuccess(session);

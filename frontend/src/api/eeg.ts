@@ -81,7 +81,12 @@ export interface PaginatedPredictions {
 }
 
 export const eegApi = {
-  uploadEEG: (file: File, metadata?: string, params?: { patient_user_id?: number; is_shared_with_patient?: boolean }) => {
+  uploadEEG: (
+    file: File,
+    metadata?: string,
+    params?: { patient_user_id?: number; is_shared_with_patient?: boolean },
+    onProgress?: (percent: number) => void
+  ) => {
     const formData = new FormData();
     formData.append('file', file);
     if (metadata) {
@@ -93,7 +98,7 @@ export const eegApi = {
     const sp = new URLSearchParams();
     if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
-    return apiClient.post<EegSession>(`/eeg/upload${qs ? `?${qs}` : ''}`, formData);
+    return apiClient.upload<EegSession>(`/eeg/upload${qs ? `?${qs}` : ''}`, formData, onProgress);
   },
 
   updateVisibility: (sessionId: number, isSharedWithPatient: boolean) =>

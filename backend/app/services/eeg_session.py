@@ -216,12 +216,13 @@ async def create_upload_session(
     filename = file.filename or "eeg"
     extension = get_extension(filename)
     try:
-        storage_key, file_hash = storage.save_eeg(file, data)
+        from starlette.concurrency import run_in_threadpool
+        storage_key, file_hash = await run_in_threadpool(storage.save_eeg, file, data)
     except Exception as exc:
         logger.error("eeg_upload_save_failed: %s", exc)
         raise error_response(
             code="STORAGE_WRITE_FAILED",
-            message="Could not store the uploaded file.",
+            message=f"Could not store the uploaded file: {exc}",
             status_code=500,
         ) from exc
 
