@@ -322,6 +322,17 @@ class FirebaseSOSProvider(BaseSOSProvider):
                                 ),
                             ),
                         ),
+                        webpush=messaging.WebpushConfig(
+                            notification=messaging.WebpushNotification(
+                                title=f"🚨 Seizure Alert: {patient_name}",
+                                body="Patient triggered an Emergency SOS. Tap to view live location.",
+                                icon="/icon-192.png",
+                                badge="/favicon.svg",
+                            ),
+                            fcm_options=messaging.WebpushFCMOptions(
+                                link="/dashboard",
+                            ),
+                        ),
                         token=ct.fcm_token,
                     )
                     messaging.send(msg)

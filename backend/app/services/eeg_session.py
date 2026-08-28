@@ -462,6 +462,18 @@ async def analyze_session(
         raise
 
     # 5) Persist --------------------------------------------------------
+    from app.services.spatial_localization import compute_spatial_localization
+    try:
+        spatial = compute_spatial_localization(
+            preprocessed.model_inputs,
+            inference.window_probabilities,
+            inference.threshold,
+        )
+        validation_payload["spatial_localization"] = spatial
+        session.validation_result = validation_payload
+    except Exception as exc:
+        logger.warning("Could not compute spatial localization: %s", exc)
+
     model_version_id = await _resolve_model_version_id(db, inference.model_version)
     prediction = Prediction(
         session_id=session.id,

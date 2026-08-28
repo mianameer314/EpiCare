@@ -56,6 +56,10 @@ class EegValidationResult(StrictModel):
     channels_found: int | None = None
     channels_used: int | None = None
     warnings: list[str] = Field(default_factory=list)
+    preprocessing: dict | None = None
+    spatial_localization: dict | None = None
+
+    model_config = {"from_attributes": True, "extra": "allow"}
 
 
 class EegSessionOut(StrictModel):
