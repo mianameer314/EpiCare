@@ -207,24 +207,53 @@ async def get_daily_schedule(
 
         # Get logs recorded for this medication today
         taken_logs = med_logs_map.get(med.id, [])
-        now_hour = datetime.now().hour
+        # Intelligently match logs to their appropriate time window based on local intake hour
+        used_log_ids = set()
+        now_dt = datetime.now().astimezone()
+        now_hour = now_dt.hour
 
         for idx, (window_name, time_str, slot_key) in enumerate(dosing_windows):
             slot_id = f"slot-{med.id}-{slot_key}"
-            # If taken_logs has at least idx + 1 entries, this specific window was taken
-            is_slot_taken = idx < len(taken_logs)
-            log_entry = taken_logs[idx] if is_slot_taken else None
 
-            if is_slot_taken:
-                slot_status = "TAKEN"
+            matching_log = None
+            for log in taken_logs:
+                if log.id in used_log_ids:
+                    continue
+                log_dt = log.taken_at
+                if hasattr(log_dt, "tzinfo") and log_dt.tzinfo is not None:
+                    log_local = log_dt.astimezone()
+                    log_hour = log_local.hour
+                elif hasattr(log_dt, "hour"):
+                    log_hour = log_dt.hour
+                else:
+                    log_hour = 12
+
+                if window_name == "Morning" and (4 <= log_hour < 12):
+                    matching_log = log
+                    break
+                elif window_name == "Afternoon" and (12 <= log_hour < 17):
+                    matching_log = log
+                    break
+                elif window_name == "Night" and (log_hour >= 17 or log_hour < 4):
+                    matching_log = log
+                    break
+
+            if matching_log:
+                used_log_ids.add(matching_log.id)
+                slot_status = "TAKEN" if matching_log.status == "TAKEN" else "MISSED"
+                log_entry = matching_log
             elif window_name == "Morning" and now_hour >= 12:
                 slot_status = "MISSED"
+                log_entry = None
             elif window_name == "Afternoon" and now_hour >= 18:
                 slot_status = "MISSED"
-            elif window_name == "Night" and now_hour >= 22:
+                log_entry = None
+            elif window_name == "Night" and now_hour >= 23:
                 slot_status = "MISSED"
+                log_entry = None
             else:
                 slot_status = "PENDING"
+                log_entry = None
 
             slots.append(
                 TodayScheduleSlotOut(
@@ -285,18 +314,59 @@ async def get_adherence_stats(
     )
     taken_30d, total_30d = res_30d.one()
 
-    # Active count
-    active_res = await db.scalar(
-        select(func.count(Medication.id)).where(
+    # Active medications
+    active_meds_res = await db.execute(
+        select(Medication).where(
             Medication.user_id == target_user_id, Medication.is_active == True
         )
     )
-    active_count = active_res or 0
+    active_meds = active_meds_res.scalars().all()
+    active_count = len(active_meds)
 
-    adherence_7d = round((taken_7d / total_7d * 100), 1) if total_7d and total_7d > 0 else (100.0 if active_count > 0 else 0.0)
-    adherence_30d = round((taken_30d / total_30d * 100), 1) if total_30d and total_30d > 0 else (100.0 if active_count > 0 else 0.0)
+    now_local = datetime.now().astimezone()
+    now_hour = now_local.hour
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 
-    if adherence_7d >= 90.0:
+    # Check today's taken logs count
+    res_today = await db.execute(
+        select(func.count(MedicationLog.id)).where(
+            MedicationLog.user_id == target_user_id,
+            MedicationLog.taken_at >= today_start,
+            MedicationLog.status == "TAKEN",
+        )
+    )
+    taken_today = res_today.scalar() or 0
+
+    # Calculate elapsed cutoff slots today across active medications
+    elapsed_slots_today = 0
+    for med in active_meds:
+        freq_lower = (med.frequency or "").lower()
+        if "tid" in freq_lower or "three" in freq_lower:
+            if now_hour >= 18:
+                elapsed_slots_today += 2
+            elif now_hour >= 12:
+                elapsed_slots_today += 1
+        elif "bid" in freq_lower or "twice" in freq_lower or "morning and night" in freq_lower:
+            if now_hour >= 12:
+                elapsed_slots_today += 1
+        elif "morning" in freq_lower:
+            if now_hour >= 12:
+                elapsed_slots_today += 1
+
+    # Effective unlogged missed slots today
+    unlogged_missed_today = max(0, elapsed_slots_today - max(0, (taken_today - 1) if taken_today > 0 else 0))
+    effective_total_7d = max(total_7d or 0, (taken_7d or 0) + unlogged_missed_today)
+    effective_taken_7d = taken_7d or 0
+
+    has_eval_7d = effective_total_7d > 0
+    adherence_7d = round((effective_taken_7d / effective_total_7d * 100), 1) if has_eval_7d else 0.0
+    adherence_30d = round((taken_30d / total_30d * 100), 1) if (total_30d and total_30d > 0) else adherence_7d
+
+    if not has_eval_7d and active_count == 0:
+        status_level = "NO_PRESCRIPTIONS"
+    elif not has_eval_7d:
+        status_level = "PENDING_LOGS"
+    elif adherence_7d >= 90.0:
         status_level = "OPTIMAL"
     elif adherence_7d >= 75.0:
         status_level = "GOOD"

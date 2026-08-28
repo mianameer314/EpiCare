@@ -13,7 +13,7 @@ class PaginationParams(BaseModel):
 
 def get_pagination_params(
     skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
+    limit: int = Query(50, ge=1, le=500),
     sort_by: str | None = Query(None, description="Field to sort by"),
     sort_order: str = Query("desc", description="Sort order: 'asc' or 'desc'")
 ) -> PaginationParams:

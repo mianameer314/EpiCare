@@ -365,50 +365,98 @@ export function MedicationsPage() {
       </div>
 
       {/* ── Live Metrics from PostgreSQL ── */}
-      <div className="meds-metrics-grid">
-        <div className="glass-card med-stat-card">
-          <div className="stat-icon-aura" style={{ background: 'var(--color-primary-50)', color: 'var(--color-primary)' }}>
-            <Pill size={20} />
-          </div>
-          <div>
-            <div className="stat-label">Active Prescriptions</div>
-            <div className="stat-val">{adherenceStats?.active_prescriptions_count ?? medications.length} AEDs</div>
-            <div className="stat-sub">Regimen Prescribed by Doctor</div>
-          </div>
-        </div>
+      {/* ── Live Metrics from PostgreSQL & Real-time Slots ── */}
+      {(() => {
+        const doctorPrescribedCount = medications.filter(m => m.prescribed_by_name && !isSelfReported(m.prescribed_by_name)).length;
+        const selfReportedCount = medications.filter(m => !m.prescribed_by_name || isSelfReported(m.prescribed_by_name)).length;
+        const prescriberSubtitle = medications.length === 0
+          ? 'No Active Prescriptions'
+          : doctorPrescribedCount > 0 && selfReportedCount === 0
+            ? 'Prescribed by Doctor'
+            : doctorPrescribedCount === 0 && selfReportedCount > 0
+              ? 'Self-Reported by Patient'
+              : `${doctorPrescribedCount} Doctor · ${selfReportedCount} Self-Reported`;
 
-        <div className="glass-card med-stat-card">
-          <div className="stat-icon-aura" style={{ background: 'rgba(45, 90, 63, 0.1)', color: 'var(--color-primary-dark)' }}>
-            <Award size={20} />
-          </div>
-          <div>
-            <div className="stat-label">7-Day Adherence Rate</div>
-            <div className="stat-val" style={{ color: 'var(--color-success)' }}>
-              {adherenceStats?.adherence_7d_percent ?? 100}%
-            </div>
-            <div className="stat-sub">Status: {adherenceStats?.status_level ?? 'OPTIMAL'}</div>
-          </div>
-        </div>
+        // Calculate live evaluated doses combining today's slots and DB records
+        const todayMissedSlots = dailySlots.filter(s => getSlotEffectiveStatus(s) === 'MISSED').length;
+        const dbTaken = adherenceStats?.taken_7d ?? 0;
+        const dbTotal = adherenceStats?.total_7d ?? 0;
 
-        <div className="glass-card med-stat-card">
-          <div className="stat-icon-aura" style={{ background: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}>
-            <Bell size={20} />
-          </div>
-          <div>
-            <div className="stat-label">Next Reminder</div>
-            <div className="stat-val">
-              {adherenceStats && adherenceStats.active_prescriptions_count > 0
-                ? adherenceStats.next_reminder_time
-                : 'No Reminders'}
+        const effectiveTaken = dbTaken;
+        const effectiveTotal = dbTotal + todayMissedSlots;
+
+        const hasEvaluatedDoses = effectiveTotal > 0 || logs.length > 0;
+        const liveAdherencePercent = hasEvaluatedDoses
+          ? Math.min(100, Math.max(0, Math.round((effectiveTaken / Math.max(1, effectiveTotal)) * 100)))
+          : null;
+
+        const displayAdherenceVal = liveAdherencePercent !== null
+          ? `${liveAdherencePercent}%`
+          : 'N/A';
+
+        const displayAdherenceSub = liveAdherencePercent === null
+          ? 'Status: Pending First Dose'
+          : liveAdherencePercent >= 90
+            ? 'Status: OPTIMAL'
+            : liveAdherencePercent >= 75
+              ? 'Status: GOOD'
+              : 'Status: AT_RISK';
+
+        const adherenceColor = liveAdherencePercent === null
+          ? 'var(--color-text-muted)'
+          : liveAdherencePercent >= 80
+            ? 'var(--color-success)'
+            : liveAdherencePercent >= 60
+              ? 'var(--color-warning)'
+              : 'var(--color-error)';
+
+        return (
+          <div className="meds-metrics-grid">
+            <div className="glass-card med-stat-card">
+              <div className="stat-icon-aura" style={{ background: 'var(--color-primary-50)', color: 'var(--color-primary)' }}>
+                <Pill size={20} />
+              </div>
+              <div>
+                <div className="stat-label">Active Prescriptions</div>
+                <div className="stat-val">{adherenceStats?.active_prescriptions_count ?? medications.length} AEDs</div>
+                <div className="stat-sub">{prescriberSubtitle}</div>
+              </div>
             </div>
-            <div className="stat-sub">
-              {adherenceStats && adherenceStats.active_prescriptions_count > 0
-                ? 'Automated FCM Push Ready'
-                : 'Add prescription to set alerts'}
+
+            <div className="glass-card med-stat-card">
+              <div className="stat-icon-aura" style={{ background: 'rgba(45, 90, 63, 0.1)', color: 'var(--color-primary-dark)' }}>
+                <Award size={20} />
+              </div>
+              <div>
+                <div className="stat-label">7-Day Adherence Rate</div>
+                <div className="stat-val" style={{ color: adherenceColor }}>
+                  {displayAdherenceVal}
+                </div>
+                <div className="stat-sub">{displayAdherenceSub}</div>
+              </div>
+            </div>
+
+            <div className="glass-card med-stat-card">
+              <div className="stat-icon-aura" style={{ background: 'var(--color-warning-bg)', color: 'var(--color-warning)' }}>
+                <Bell size={20} />
+              </div>
+              <div>
+                <div className="stat-label">Next Reminder</div>
+                <div className="stat-val">
+                  {adherenceStats && adherenceStats.active_prescriptions_count > 0
+                    ? adherenceStats.next_reminder_time
+                    : 'No Reminders'}
+                </div>
+                <div className="stat-sub">
+                  {adherenceStats && adherenceStats.active_prescriptions_count > 0
+                    ? 'Automated FCM Push Ready'
+                    : 'Add prescription to set alerts'}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════
           TAB 1: TODAY'S LIVE DOSING SCHEDULE (DB CALCULATED)
