@@ -70,8 +70,12 @@ export interface PaginatedSosEvents {
 }
 
 export const emergencyApi = {
-  getContacts: () =>
-    apiClient.get<EmergencyContact[]>('/emergency/contacts'),
+  getContacts: (params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.get<EmergencyContact[]>(`/emergency/contacts${qs ? `?${qs}` : ''}`);
+  },
 
   createContact: (data: EmergencyContactCreate) =>
     apiClient.post<EmergencyContact>('/emergency/contacts', data),

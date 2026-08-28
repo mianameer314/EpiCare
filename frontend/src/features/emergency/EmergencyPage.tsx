@@ -80,7 +80,7 @@ export function EmergencyPage() {
 
   const { data: contacts = [], isLoading: contactsLoading } = useQuery({
     queryKey: ['emergency', 'contacts'],
-    queryFn: emergencyApi.getContacts,
+    queryFn: () => emergencyApi.getContacts(),
   });
 
   const {

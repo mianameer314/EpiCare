@@ -98,9 +98,12 @@ export const connectionsApi = {
   requestDoctorConnection: (doctorId: number) =>
     apiClient.post('/connections/doctors/request', { doctor_id: doctorId }),
 
-  getPatientDoctors: async () => {
+  getPatientDoctors: async (params?: { patient_user_id?: number }) => {
     try {
-      const res = await apiClient.get<PaginatedList<PatientDoctorConnection>>('/connections/patient/doctors');
+      const sp = new URLSearchParams();
+      if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+      const qs = sp.toString();
+      const res = await apiClient.get<PaginatedList<PatientDoctorConnection>>(`/connections/patient/doctors${qs ? `?${qs}` : ''}`);
       return res?.items || (Array.isArray(res) ? res : []);
     } catch {
       return [];

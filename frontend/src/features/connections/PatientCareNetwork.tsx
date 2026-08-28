@@ -75,7 +75,7 @@ export function PatientCareNetwork() {
   // Queries
   const { data: connectedDoctors = [], isLoading: docsLoading } = useQuery({
     queryKey: ['connections', 'patient-doctors'],
-    queryFn: connectionsApi.getPatientDoctors,
+    queryFn: () => connectionsApi.getPatientDoctors(),
   });
 
   const { data: connectedCaretakers = [], isLoading: careLoading } = useQuery({

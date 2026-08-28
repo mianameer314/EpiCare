@@ -80,12 +80,13 @@ export const lifestyleApi = {
     return apiClient.post<SleepLog>(`/lifestyle/sleep${qs ? `?${qs}` : ''}`, data);
   },
 
-  getSleepLogs: (params?: { skip?: number; limit?: number; start_date?: string; end_date?: string }) => {
+  getSleepLogs: (params?: { skip?: number; limit?: number; start_date?: string; end_date?: string; patient_user_id?: number }) => {
     const sp = new URLSearchParams();
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     if (params?.start_date) sp.set('start_date', params.start_date);
     if (params?.end_date) sp.set('end_date', params.end_date);
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.get<PaginatedSleepLogs>(`/lifestyle/sleep${qs ? `?${qs}` : ''}`);
   },
@@ -94,14 +95,19 @@ export const lifestyleApi = {
     apiClient.delete<void>(`/lifestyle/sleep/${id}`),
 
   // Triggers
-  logTrigger: (data: TriggerLogCreate) =>
-    apiClient.post<TriggerLog>('/lifestyle/triggers', data),
+  logTrigger: (data: TriggerLogCreate, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<TriggerLog>(`/lifestyle/triggers${qs ? `?${qs}` : ''}`, data);
+  },
 
-  getTriggerLogs: (params?: { skip?: number; limit?: number; trigger_type?: string }) => {
+  getTriggerLogs: (params?: { skip?: number; limit?: number; trigger_type?: string; patient_user_id?: number }) => {
     const sp = new URLSearchParams();
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     if (params?.trigger_type) sp.set('trigger_type', params.trigger_type);
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.get<PaginatedTriggerLogs>(`/lifestyle/triggers${qs ? `?${qs}` : ''}`);
   },
@@ -110,33 +116,54 @@ export const lifestyleApi = {
     apiClient.delete<void>(`/lifestyle/triggers/${id}`),
 
   // Stress
-  logStress: (data: { severity: number; occurred_at: string; notes?: string }) =>
-    apiClient.post<LifestyleLog>('/lifestyle/stress', data),
+  logStress: (data: { severity: number; occurred_at: string; notes?: string }, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<LifestyleLog>(`/lifestyle/stress${qs ? `?${qs}` : ''}`, data);
+  },
 
   // Diet
-  logDiet: (data: { keto_compliant: boolean; alcohol_consumed: boolean; alcohol_units?: number; occurred_at: string; notes?: string }) =>
-    apiClient.post<LifestyleLog>('/lifestyle/diet', data),
+  logDiet: (data: { keto_compliant: boolean; alcohol_consumed: boolean; alcohol_units?: number; occurred_at: string; notes?: string }, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<LifestyleLog>(`/lifestyle/diet${qs ? `?${qs}` : ''}`, data);
+  },
 
   // Screen Time
-  logScreenTime: (data: { duration_hours: number; night_exposure: boolean; occurred_at: string; notes?: string }) =>
-    apiClient.post<LifestyleLog>('/lifestyle/screen-time', data),
+  logScreenTime: (data: { duration_hours: number; night_exposure: boolean; occurred_at: string; notes?: string }, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<LifestyleLog>(`/lifestyle/screen-time${qs ? `?${qs}` : ''}`, data);
+  },
 
   // Menstruation
-  logMenstruation: (data: { flow_intensity: string; occurred_at: string; notes?: string }) =>
-    apiClient.post<LifestyleLog>('/lifestyle/menstruation', data),
+  logMenstruation: (data: { flow_intensity: string; occurred_at: string; notes?: string }, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<LifestyleLog>(`/lifestyle/menstruation${qs ? `?${qs}` : ''}`, data);
+  },
 
   // Illness
-  logIllness: (data: { illness_name: string; had_fever: boolean; peak_temperature?: number; occurred_at: string; notes?: string }) =>
-    apiClient.post<LifestyleLog>('/lifestyle/illness', data),
+  logIllness: (data: { illness_name: string; had_fever: boolean; peak_temperature?: number; occurred_at: string; notes?: string }, params?: { patient_user_id?: number }) => {
+    const sp = new URLSearchParams();
+    if (params?.patient_user_id) sp.set('patient_user_id', String(params.patient_user_id));
+    const qs = sp.toString();
+    return apiClient.post<LifestyleLog>(`/lifestyle/illness${qs ? `?${qs}` : ''}`, data);
+  },
 
   // Generic lifestyle list
-  getGenericLogs: (params?: { skip?: number; limit?: number; log_type?: string; start_date?: string; end_date?: string }) => {
+  getGenericLogs: (params?: { skip?: number; limit?: number; log_type?: string; start_date?: string; end_date?: string; patient_user_id?: number }) => {
     const sp = new URLSearchParams();
     if (params?.skip !== undefined) sp.set('skip', String(params.skip));
     if (params?.limit !== undefined) sp.set('limit', String(params.limit));
     if (params?.log_type) sp.set('log_type', params.log_type);
     if (params?.start_date) sp.set('start_date', params.start_date);
     if (params?.end_date) sp.set('end_date', params.end_date);
+    if (params?.patient_user_id !== undefined) sp.set('patient_user_id', String(params.patient_user_id));
     const qs = sp.toString();
     return apiClient.get<PaginatedLifestyleLogs>(`/lifestyle/logs${qs ? `?${qs}` : ''}`);
   },

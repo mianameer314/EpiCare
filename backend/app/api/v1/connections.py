@@ -1,6 +1,7 @@
 """
 Connections routes — managing patient-doctor and patient-caretaker relationships (async).
 """
+from app.api.deps import TargetPatientIdForRead
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -546,17 +547,17 @@ async def revoke_doctor_connection(
 
 @router.get(
     "/patient/doctors",
-    tags=["🤒 Patient - Care Network"],
+    tags=["🤒 Patient - Care Network", "🤝 Caretaker - Proxy Actions"],
     response_model=PaginatedResponse[PatientDoctorConnectionOut],
     summary="List patient's doctor connections",
-    description="Patient views all their doctor connections (pending and active).",
+    description="Patient or connected Caretaker views all doctor connections (pending and active).",
 )
 async def get_patient_doctors(
     db: DbDep, 
-    current_user: User = Depends(RoleChecker([UserRole.PATIENT])),
+    target_user_id: TargetPatientIdForRead,
     params: PaginationParams = Depends(get_pagination_params)
 ):
-    result = await db.execute(select(PatientProfile).where(PatientProfile.user_id == current_user.id))
+    result = await db.execute(select(PatientProfile).where(PatientProfile.user_id == target_user_id))
     patient_profile = result.scalar_one_or_none()
     if not patient_profile:
         raise HTTPException(status_code=404, detail="Patient profile not found")

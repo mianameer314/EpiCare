@@ -144,12 +144,6 @@ export const medicationsApi = {
   deleteMedication: (id: number) =>
     apiClient.delete<void>(`/medications/${id}`),
 
-  getSchedules: (medId: number) =>
-    apiClient.get<PaginatedMedications>(`/medications/${medId}/schedules`),
-
-  createSchedule: (medId: number, data: MedicationScheduleCreate) =>
-    apiClient.post<MedicationSchedule>(`/medications/${medId}/schedules`, data),
-
   logMedicationDose: (
     medId: number,
     data: { status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string },

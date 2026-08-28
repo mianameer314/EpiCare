@@ -93,7 +93,7 @@ export function MedicalRecordsPage() {
   // Fetch Connected Doctors
   const { data: myDoctors = [] } = useQuery({
     queryKey: ['patient', 'my-doctors'],
-    queryFn: connectionsApi.getPatientDoctors,
+    queryFn: () => connectionsApi.getPatientDoctors(),
   });
 
   const activeDoctors = myDoctors.filter((d) => d.relationship_status === 'ACTIVE');

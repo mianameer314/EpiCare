@@ -26,7 +26,7 @@ export const CaretakerEmergencyContacts: React.FC<CaretakerEmergencyContactsProp
 
   const { data: contactsData, isLoading } = useQuery({
     queryKey: ['emergency', 'contacts', patientUserId],
-    queryFn: emergencyApi.getContacts,
+    queryFn: () => emergencyApi.getContacts({ patient_user_id: patientUserId }),
     enabled: !!patientUserId,
   });
 
