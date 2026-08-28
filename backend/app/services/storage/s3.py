@@ -23,6 +23,7 @@ class S3StorageProvider(StorageProvider):
             raise RuntimeError("AWS credentials must be configured when STORAGE_PROVIDER=s3")
 
         boto_config = Config(
+            signature_version="s3v4",
             connect_timeout=10,
             read_timeout=60,
             retries={"max_attempts": 3, "mode": "standard"},
