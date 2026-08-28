@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Activity,
   History,
@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   Lock,
   UserCheck,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import type { ConnectedPatient } from '../../../api/connections';
 import { PatientAvatar } from '../../../components/shared/PatientAvatar';
@@ -29,6 +31,27 @@ export const ActivePatientCaretakerHero: React.FC<ActivePatientCaretakerHeroProp
   seizuresCount = 0,
 }) => {
   const canProxy = patient.can_proxy ?? false;
+  const [mobileDropdownOpen, setMobileDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const tabs: { key: CaretakerPatientTabType; label: string; icon: React.ReactNode; count?: number }[] = [
+    { key: 'OVERVIEW', label: 'Overview & Vitals', icon: <Activity size={15} /> },
+    { key: 'SEIZURES', label: 'Seizure Logs & Events', icon: <History size={15} />, count: seizuresCount },
+    { key: 'MEDICATIONS', label: 'Medication Regimen', icon: <Pill size={15} /> },
+    { key: 'EMERGENCY', label: 'Emergency Protocol', icon: <Siren size={15} /> },
+  ];
+
+  const currentTab = tabs.find((t) => t.key === activeTab) || tabs[0];
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setMobileDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
     <section className="active-patient-hero-card" aria-label="Active Patient Focus Card">
@@ -86,49 +109,81 @@ export const ActivePatientCaretakerHero: React.FC<ActivePatientCaretakerHeroProp
         </div>
       </div>
 
-      {/* ── Segmented Navigation Tabs ── */}
-      <nav className="patient-workspace-nav" aria-label="Caregiver Patient Workspace Tabs">
-        <button
-          type="button"
-          className={`patient-nav-tab ${activeTab === 'OVERVIEW' ? 'active' : ''}`}
-          onClick={() => onTabChange('OVERVIEW')}
-          aria-selected={activeTab === 'OVERVIEW'}
-        >
-          <Activity size={15} />
-          <span>Overview &amp; Vitals</span>
-        </button>
-
-        <button
-          type="button"
-          className={`patient-nav-tab ${activeTab === 'SEIZURES' ? 'active' : ''}`}
-          onClick={() => onTabChange('SEIZURES')}
-          aria-selected={activeTab === 'SEIZURES'}
-        >
-          <History size={15} />
-          <span>Seizure Logs &amp; Events</span>
-          {seizuresCount > 0 && <span className="tab-count-pill">{seizuresCount}</span>}
-        </button>
-
-        <button
-          type="button"
-          className={`patient-nav-tab ${activeTab === 'MEDICATIONS' ? 'active' : ''}`}
-          onClick={() => onTabChange('MEDICATIONS')}
-          aria-selected={activeTab === 'MEDICATIONS'}
-        >
-          <Pill size={15} />
-          <span>Medication Regimen</span>
-        </button>
-
-        <button
-          type="button"
-          className={`patient-nav-tab ${activeTab === 'EMERGENCY' ? 'active' : ''}`}
-          onClick={() => onTabChange('EMERGENCY')}
-          aria-selected={activeTab === 'EMERGENCY'}
-        >
-          <Siren size={15} />
-          <span>Emergency Protocol</span>
-        </button>
+      {/* ── Desktop Segmented Navigation Tabs (min-width: 769px) ── */}
+      <nav className="patient-workspace-nav desktop-only" aria-label="Caregiver Patient Workspace Tabs">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            className={`patient-nav-tab ${activeTab === tab.key ? 'active' : ''}`}
+            onClick={() => onTabChange(tab.key)}
+            aria-selected={activeTab === tab.key}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+            {tab.count !== undefined && tab.count > 0 && (
+              <span className="tab-count-pill">{tab.count}</span>
+            )}
+          </button>
+        ))}
       </nav>
+
+      {/* ── Mobile Neumorphic Dropdown Menu (max-width: 768px) ── */}
+      <div className="patient-workspace-mobile-nav mobile-only" ref={dropdownRef}>
+        <button
+          type="button"
+          className={`patient-mobile-dropdown-btn ${mobileDropdownOpen ? 'open' : ''}`}
+          onClick={() => setMobileDropdownOpen((prev) => !prev)}
+          aria-expanded={mobileDropdownOpen}
+          aria-haspopup="listbox"
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {currentTab.icon}
+            <span>{currentTab.label}</span>
+            {currentTab.count !== undefined && currentTab.count > 0 && (
+              <span className="tab-count-pill">{currentTab.count}</span>
+            )}
+          </div>
+          <ChevronDown
+            size={16}
+            style={{
+              transition: 'transform 0.2s ease',
+              transform: mobileDropdownOpen ? 'rotate(180deg)' : 'none',
+              color: 'var(--color-primary, #2d5a3f)',
+            }}
+          />
+        </button>
+
+        {mobileDropdownOpen && (
+          <div className="patient-mobile-dropdown-menu" role="listbox">
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={`patient-mobile-dropdown-item ${isSelected ? 'active' : ''}`}
+                  onClick={() => {
+                    onTabChange(tab.key);
+                    setMobileDropdownOpen(false);
+                  }}
+                  role="option"
+                  aria-selected={isSelected}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    {tab.count !== undefined && tab.count > 0 && (
+                      <span className="tab-count-pill">{tab.count}</span>
+                    )}
+                  </div>
+                  {isSelected && <Check size={14} style={{ color: 'var(--color-primary, #2d5a3f)' }} />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </section>
   );
 };

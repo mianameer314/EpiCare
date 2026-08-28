@@ -1,0 +1,110 @@
+/* ─────────────────────────────────────────────────────────────
+   EpiCare — Universal Photo Modal Lightbox Viewer
+   ───────────────────────────────────────────────────────────── */
+
+.profile-photo-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+  background: rgba(9, 22, 14, 0.65) !important;
+  backdrop-filter: blur(20px) saturate(85%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(85%) !important;
+  animation: photoModalFadeIn 0.2s ease-out;
+  box-sizing: border-box;
+}
+
+.profile-photo-modal-content {
+  position: relative !important;
+  width: auto !important;
+  max-width: min(1120px, 94vw) !important;
+  max-height: 90vh !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.profile-photo-modal-close {
+  position: absolute !important;
+  z-index: 10 !important;
+  top: -16px !important;
+  right: -16px !important;
+  width: 40px !important;
+  height: 40px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #1e3d2b !important;
+  cursor: pointer !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+  transition: transform 0.15s ease, background 0.15s ease !important;
+}
+
+.profile-photo-modal-close:hover {
+  transform: scale(1.08) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.profile-photo-modal-close:focus-visible {
+  outline: 2px solid var(--color-primary, #2d5a3f) !important;
+  outline-offset: 2px !important;
+}
+
+.profile-full-photo {
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: 92vw !important;
+  max-height: 86vh !important;
+  object-fit: contain !important;
+  border-radius: 16px !important;
+  background: #111e17 !important;
+  box-shadow: 0 32px 96px rgba(0, 0, 0, 0.55) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+
+@keyframes photoModalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-photo-modal {
+    padding: 12px !important;
+  }
+
+  .profile-photo-modal-content {
+    width: 100% !important;
+    max-height: 94vh !important;
+  }
+
+  .profile-photo-modal-close {
+    top: -10px !important;
+    right: -6px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .profile-full-photo {
+    max-width: 100% !important;
+    max-height: 84vh !important;
+    border-radius: 12px !important;
+  }
+}

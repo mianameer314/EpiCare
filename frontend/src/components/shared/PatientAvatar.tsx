@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiClient } from '../../api/client';
 import { PhotoModalViewer } from '../../features/profile/components/PhotoModalViewer';
+import './PatientAvatar.css';
 
 interface PatientAvatarProps {
   patientId?: number;

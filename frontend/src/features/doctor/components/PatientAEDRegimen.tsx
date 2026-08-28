@@ -50,7 +50,7 @@ export const PatientAEDRegimen: React.FC<PatientAEDRegimenProps> = ({
           title={!isVerified ? 'PMDC verification required' : 'Prescribe new medication'}
         >
           <PlusCircle size={14} />
-          <span>+ Prescribe AED</span>
+          <span>Prescribe AED</span>
         </button>
       </div>
 

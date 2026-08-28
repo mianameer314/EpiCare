@@ -846,6 +846,111 @@
   color: #166534;
 }
 
+/* Mobile Neumorphic Dropdown Menu */
+.patient-workspace-mobile-nav {
+  display: none;
+  position: relative;
+  margin-top: 16px;
+  width: 100%;
+}
+
+.patient-mobile-dropdown-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  background: #edf1ee;
+  border: 1px solid rgba(45, 90, 63, 0.14);
+  border-radius: 14px;
+  box-shadow: 3px 3px 8px rgba(160, 175, 165, 0.28), -3px -3px 8px #ffffff;
+  color: #1e3d2b;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.patient-mobile-dropdown-btn.open {
+  box-shadow: inset 2px 2px 5px rgba(160, 175, 165, 0.3), inset -2px -2px 5px #ffffff;
+  border-color: rgba(45, 90, 63, 0.25);
+}
+
+.patient-mobile-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: #ffffff;
+  border: 1px solid rgba(45, 90, 63, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(45, 90, 63, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: mobileDropdownFade 0.15s ease-out;
+}
+
+.patient-mobile-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #556b5e;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.patient-mobile-dropdown-item:hover {
+  background: #f4f6f5;
+  color: #1e3d2b;
+}
+
+.patient-mobile-dropdown-item.active {
+  background: #f0fdf4;
+  color: #166534;
+  font-weight: 700;
+}
+
+@keyframes mobileDropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .patient-workspace-nav.desktop-only {
+    display: none !important;
+  }
+
+  .patient-workspace-mobile-nav.mobile-only {
+    display: block !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .patient-workspace-nav.desktop-only {
+    display: flex !important;
+  }
+
+  .patient-workspace-mobile-nav.mobile-only {
+    display: none !important;
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────
    6. 30-DAY VITALS & TELEMETRY BENTO GRID
    ───────────────────────────────────────────────────────────── */

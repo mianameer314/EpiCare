@@ -1967,3 +1967,281 @@
   transform: translateY(0);
 }
 
+/* ─────────────────────────────────────────────────────────────
+   ACTIVE PATIENT HERO CARD & WORKSPACE TABS
+   ───────────────────────────────────────────────────────────── */
+
+.active-patient-hero-card {
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border-subtle, rgba(45, 90, 63, 0.12));
+  border-radius: var(--radius-xl, 20px);
+  padding: 24px;
+  box-shadow: 0 4px 20px -4px rgba(45, 90, 63, 0.06);
+}
+
+.patient-hero-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.patient-hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.patient-hero-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+
+.patient-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.patient-hero-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clinical-focus-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #166534;
+  background: #f0fdf4;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid #bbf7d0;
+}
+
+.caretaker-proxy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.caretaker-proxy-tag.enabled {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.caretaker-proxy-tag.read-only {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.patient-demographic-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.patient-hero-name {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #1e3d2b;
+  margin: 2px 0 4px;
+  letter-spacing: -0.01em;
+}
+
+.patient-hero-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #6b7c72;
+}
+
+/* Segmented Workspace Navigation Tabs */
+.patient-workspace-nav {
+  display: flex;
+  gap: 8px;
+  background: #edf1ee;
+  padding: 6px;
+  border-radius: 14px;
+  box-shadow: inset 2px 2px 5px rgba(160, 175, 165, 0.25), inset -2px -2px 5px #ffffff;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.patient-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #556b5e;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.patient-nav-tab:hover {
+  color: #1e3d2b;
+}
+
+.patient-nav-tab.active {
+  background: #ffffff;
+  color: #166534;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-weight: 700;
+}
+
+.tab-count-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* Mobile Neumorphic Dropdown Menu */
+.patient-workspace-mobile-nav {
+  display: none;
+  position: relative;
+  margin-top: 16px;
+  width: 100%;
+}
+
+.patient-mobile-dropdown-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  background: #edf1ee;
+  border: 1px solid rgba(45, 90, 63, 0.14);
+  border-radius: 14px;
+  box-shadow: 3px 3px 8px rgba(160, 175, 165, 0.28), -3px -3px 8px #ffffff;
+  color: #1e3d2b;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.patient-mobile-dropdown-btn.open {
+  box-shadow: inset 2px 2px 5px rgba(160, 175, 165, 0.3), inset -2px -2px 5px #ffffff;
+  border-color: rgba(45, 90, 63, 0.25);
+}
+
+.patient-mobile-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: #ffffff;
+  border: 1px solid rgba(45, 90, 63, 0.12);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(45, 90, 63, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: mobileDropdownFade 0.15s ease-out;
+}
+
+.patient-mobile-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #556b5e;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.patient-mobile-dropdown-item:hover {
+  background: #f4f6f5;
+  color: #1e3d2b;
+}
+
+.patient-mobile-dropdown-item.active {
+  background: #f0fdf4;
+  color: #166534;
+  font-weight: 700;
+}
+
+@keyframes mobileDropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .active-patient-hero-card {
+    padding: 16px;
+  }
+
+  .patient-hero-identity {
+    gap: 12px;
+  }
+
+  .patient-hero-name {
+    font-size: 1.2rem;
+  }
+
+  .patient-workspace-nav.desktop-only {
+    display: none !important;
+  }
+
+  .patient-workspace-mobile-nav.mobile-only {
+    display: block !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .patient-workspace-nav.desktop-only {
+    display: flex !important;
+  }
+
+  .patient-workspace-mobile-nav.mobile-only {
+    display: none !important;
+  }
+}
+
+
