@@ -112,21 +112,24 @@ export function EEGSessionCard({ session, onViewResults, onAnalysisComplete, onD
       await eegApi.analyzeSession(session.id, true);
       toast.info('EEG analysis started in background worker.');
     } catch (err: any) {
-      const msg = err.message || '';
+      const serverDetail =
+        err?.response?.data?.message ||
+        err?.response?.data?.detail?.message ||
+        (typeof err?.response?.data?.detail === 'string' ? err?.response?.data?.detail : null) ||
+        err?.message ||
+        '';
+
       if (
-        msg.includes('model') ||
-        msg.includes('train') ||
-        msg.includes('503') ||
-        msg.includes('connect') ||
-        msg.includes('MODEL_NOT_TRAINED') ||
-        msg.includes('unavailable')
+        serverDetail.includes('MODEL_NOT_TRAINED') ||
+        (serverDetail.includes('model') && serverDetail.includes('weights'))
       ) {
         const fallbackMsg = 'AI Seizure model weights pending. Inference will run once weights are available.';
         setErrorMessage(fallbackMsg);
         toast.info(fallbackMsg);
       } else {
-        setErrorMessage(msg || 'Analysis pipeline could not be started.');
-        toast.error(msg || 'Analysis pipeline could not be started.');
+        const displayErr = serverDetail || 'Analysis pipeline could not be started.';
+        setErrorMessage(displayErr);
+        toast.error(displayErr);
       }
       setIsAnalyzing(false);
     }
