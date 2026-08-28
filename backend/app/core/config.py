@@ -54,10 +54,10 @@ class Settings(BaseSettings):
     # ==========================================================
     # Storage
     # ==========================================================
-    STORAGE_PROVIDER: str = ""
+    STORAGE_PROVIDER: str = "local"
     LOCAL_STORAGE_PATH: str = "storage"
     EEG_MAX_SIZE_MB: int = 200
-    ALLOWED_EEG_EXTENSIONS: str = ""
+    ALLOWED_EEG_EXTENSIONS: str = ".edf,.csv"
 
     # ==========================================================
     # AWS S3 (only when STORAGE_PROVIDER=s3)

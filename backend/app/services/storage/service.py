@@ -113,15 +113,15 @@ def get_storage_service() -> StorageService:
     if _service is not None:
         return _service
 
-    provider_name = settings.STORAGE_PROVIDER.lower()
-    if provider_name == "local":
+    provider_name = (settings.STORAGE_PROVIDER or "local").strip().lower()
+    if provider_name in ("local", ""):
         provider: StorageProvider = LocalStorageProvider()
     elif provider_name == "s3":
         from app.services.storage.s3 import S3StorageProvider
 
         provider = S3StorageProvider()
     else:
-        raise ValueError(f"Unknown STORAGE_PROVIDER: '{provider_name}'")
+        raise ValueError(f"Unknown STORAGE_PROVIDER: '{provider_name}'. Supported values: 'local', 's3'")
 
     _service = StorageService(provider)
     logger.info("storage_service_ready", extra={"provider": provider_name})
