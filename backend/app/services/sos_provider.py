@@ -329,9 +329,6 @@ class FirebaseSOSProvider(BaseSOSProvider):
                                 icon="/icon-192.png",
                                 badge="/favicon.svg",
                             ),
-                            fcm_options=messaging.WebpushFCMOptions(
-                                link="/dashboard",
-                            ),
                         ),
                         token=ct.fcm_token,
                     )

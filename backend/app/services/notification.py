@@ -64,16 +64,13 @@ async def dispatch_notification(user: User, subject: str, message: str) -> str:
                         icon="/icon-192.png",
                         badge="/favicon.svg",
                     ),
-                    fcm_options=messaging.WebpushFCMOptions(
-                        link="/dashboard",
-                    ),
                 ),
                 token=user.fcm_token,
             )
             response = messaging.send(msg)
             logger.info(f"Successfully sent Firebase message: {response}")
             return "SENT_FIREBASE"
-        except FirebaseError as e:
+        except Exception as e:
             logger.error(f"Firebase dispatch failed for user {user.id}: {str(e)}")
             # Fall through to secondary channels
 
