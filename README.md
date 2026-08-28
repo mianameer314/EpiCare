@@ -2,19 +2,22 @@
 
 <div align="center">
 
-![EpiCare Banner](https://img.shields.io/badge/EpiCare-Neurological%20AI%20Platform-0d9488?style=for-the-badge&logo=medscape&logoColor=white)
-![Version](https://img.shields.io/badge/Release-v2.5%20Production--Ready-0284c7?style=for-the-badge)
-![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
-![React 18](https://img.shields.io/badge/React%2018-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
-![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-005CED?style=for-the-badge&logo=onnx&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL%2015-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![AWS S3](https://img.shields.io/badge/AWS%20S3-569A31?style=for-the-badge&logo=amazons3&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![EpiCare Platform](https://img.shields.io/badge/EpiCare-Neurological%20AI%20Platform-0d9488?style=for-the-badge&logo=medscape&logoColor=white)
+![Montage Standard](https://img.shields.io/badge/Montage-10--20%20Harmonized%20(19%20Leads)-6366f1?style=for-the-badge&logo=speedtest&logoColor=white)
+![Neural Model](https://img.shields.io/badge/AI%20Engine-1D--CNN%20%2B%20BiLSTM%20ONNX-0284c7?style=for-the-badge&logo=onnx&logoColor=white)
+![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.14-005571?style=for-the-badge&logo=fastapi&logoColor=white)
+![React 18](https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%20%7C%20TypeScript-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2015-316192?style=for-the-badge&logo=postgresql&logoColor=white)
+![AWS S3](https://img.shields.io/badge/Storage-AWS%20S3%20%7C%20s3v4-569A31?style=for-the-badge&logo=amazons3&logoColor=white)
+![Redis](https://img.shields.io/badge/Task%20Worker-Redis%20Queue-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 
-**An intelligent, human-centered neurological healthcare platform delivering real-time EEG seizure detection, anatomical lobe localization, multi-channel emergency dispatch, and clinical care collaboration.**
+<br/>
 
-[Key Features](#1-core-system-capabilities) • [Architecture](#2-system-architecture) • [EEG Pipeline](#4-neural-eeg-pipeline--spatial-localization) • [Emergency SOS](#5-multi-channel-emergency-sos-engine) • [API Contract](#7-comprehensive-api-reference) • [Getting Started](#8-getting-started--local-development) • [Deployment](#9-production-deployment)
+**A clinical-grade neurological care platform engineered for automated EEG seizure detection, physical 19-lead anatomical lobe localization, multi-channel emergency crisis alerting, and intelligent caregiver-patient-doctor collaboration.**
+
+<br/>
+
+[System Capabilities](#1-core-system-capabilities) • [Neural EEG Pipeline](#2-neural-eeg-pipeline--spatial-localization) • [Architecture](#3-system-architecture) • [Role Ecosystem](#4-role-ecosystem--access-model) • [Emergency SOS](#5-multi-channel-emergency-sos-engine) • [API Contract](#6-comprehensive-api-reference) • [Getting Started](#7-getting-started--local-development)
 
 </div>
 
@@ -22,277 +25,267 @@
 
 ## 1. Core System Capabilities
 
-EpiCare integrates clinical neuroscience with modern web intelligence to empower patients, caregivers, neurologists, and healthcare administrators:
+EpiCare bridges clinical neuroscience with modern distributed intelligence to provide real-time decision support, emergency response, and daily epilepsy management:
 
 ```mermaid
 flowchart TD
-    subgraph Ingestion["1. Multiformat Clinical Ingestion"]
-        A[Raw EEG Upload: EDF / CSV] --> B[10-20 Standard Montage Harmonizer]
-        B --> C[Signal Preprocessing: Bandpass 0.5-70Hz + Notch 50/60Hz]
+    %% ─────────────────────────────────────────────────────────────
+    %% STYLING DEFINITIONS FOR RICH GITHUB DISPLAY
+    %% ─────────────────────────────────────────────────────────────
+    classDef rawInput fill:#042f2e,stroke:#14b8a6,stroke-width:2px,color:#5eead4,font-weight:bold,rx:10px,ry:10px;
+    classDef preproc fill:#1e1b4b,stroke:#818cf8,stroke-width:2px,color:#c7d2fe,font-weight:bold,rx:10px,ry:10px;
+    classDef aiModel fill:#172554,stroke:#60a5fa,stroke-width:2px,color:#bfdbfe,font-weight:bold,rx:10px,ry:10px;
+    classDef spatial fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#a7f3d0,font-weight:bold,rx:10px,ry:10px;
+    classDef clinical fill:#3b0764,stroke:#c084fc,stroke-width:2px,color:#e9d5ff,font-weight:bold,rx:10px,ry:10px;
+    classDef alert fill:#450a0a,stroke:#f87171,stroke-width:2px,color:#fecaca,font-weight:bold,rx:10px,ry:10px;
+    classDef container fill:#0f172a,stroke:#334155,stroke-width:1.5px,color:#94a3b8,rx:12px,ry:12px;
+
+    subgraph Stage1 ["  1. MULTIFORMAT INGESTION & HARMONIZATION  "]
+        A["📁 Raw EEG Recording<br/>(EDF / CSV — 10s to 1.5h+)"]:::rawInput
+        B["⚡ 10-20 Standard Montage Harmonizer<br/>(19 Canonical Leads: FP1 to PZ)"]:::preproc
+        C["🎛️ Signal Preprocessing<br/>(Bandpass 0.5-70Hz + Notch 50/60Hz)"]:::preproc
+        A --> B --> C
     end
 
-    subgraph NeuralAI["2. Deep Learning & Localization"]
-        C --> D[1D-CNN + BiLSTM ONNX Inference]
-        C --> E[Physical 19-Channel Electrode RMS Power]
-        D --> F[Temporal Seizure Probability Curve]
-        E --> G[Lobe Dominance: Frontal, Temporal, Central, Parietal, Occipital]
+    subgraph Stage2 ["  2. DUAL-STREAM NEURAL & SPATIAL ENGINE  "]
+        D["🧠 1D-CNN + BiLSTM ONNX Inference<br/>(10s Window Probability Curve)"]:::aiModel
+        E["⚡ True Physical RMS Power Matrix<br/>(Lead-Specific Voltage Discharge)"]:::spatial
+        C --> D
+        C --> E
     end
 
-    subgraph CareHub["3. Clinical Action & Emergency Hub"]
-        F & G --> H[Patient & Doctor Bento Workspace]
-        H --> I[Automated SOS Alert: GPS + WhatsApp + SMS + Push + Email]
-        H --> J[Daily Dosing Windows & Adherence Tracker]
-        H --> K[Clinical PDF Dossier Generator]
-        H --> L[Grounded Clinical AI Assistant]
+    subgraph Stage3 ["  3. CLINICAL ACTION & CARE NETWORK  "]
+        F["🏥 Bento Clinical Workspace<br/>(Patient / Doctor / Caretaker / Admin)"]:::clinical
+        G["🚨 Multi-Tier SOS Alert<br/>(GPS + FCM + WhatsApp + SMS + Email)"]:::alert
+        H["💊 Smart Adherence Engine<br/>(BID / TID Dosing Windows + Streaks)"]:::clinical
+        I["📄 Clinical PDF Dossier<br/>(Print-Ready Diagnostic Export)"]:::clinical
+        J["🤖 Grounded Medical Assistant<br/>(MiniLM RAG with Safety Guardrails)"]:::clinical
+
+        D --> F
+        E --> F
+        F --> G
+        F --> H
+        F --> I
+        F --> J
     end
+
+    class Stage1,Stage2,Stage3 container;
 ```
 
-| Dimension | Engineering Feature | Real-World Clinical Impact |
+---
+
+### Key Clinical Pillars
+
+| Capability | Engineering Architecture | Clinical Value |
 | :--- | :--- | :--- |
-| **🧠 Neural EEG Analysis** | 1D-CNN + BiLSTM model running via ONNX Runtime with 10-second STFT windowing. | Automated binary seizure screening with timestamped probability curves and confidence intervals. |
-| **📍 Anatomical Lobe Localization** | Physical 19-channel RMS voltage power extraction (`FP1–PZ`) mapped to cerebral lobes. | Identifies seizure foci across **Frontal, Temporal, Central, Parietal, and Occipital** regions without channel distortion. |
-| **🚨 Multi-Tier Emergency SOS** | Browser GPS + Cached Fix + IP Geolocation with failover across FCM, WhatsApp, Twilio, & HTML Email. | Instant dispatch to caregivers with 1-tap live Google Maps navigation and medical first-aid guidance. |
-| **💊 Smart Medication Engine** | BID / TID / Nocturnal dosing window calculation (`08:00 AM`, `02:00 PM`, `08:00 PM`) with adherence audits. | Prevents missed doses, tracks streaks, and links prescriptions to PMDC-verified doctors. |
-| **🤝 Granular Care Networks** | Mutual junction networks (`patient_doctor_networks`, `patient_caretaker_networks`) with proxy authorization. | Enables caretakers and doctors to monitor emergencies, logs, and care plans without permission barriers. |
-| **📄 Clinical PDF Dossier** | High-fidelity 2-page clinical report generator with Latin-1 typography sanitization and branded data cards. | Generates print-ready diagnostic summaries for outpatient visits and clinical consultations. |
-| **🤖 Evidence-Grounded AI** | MiniLM vector-embedded clinical assistant grounded in ILAE, AAN, and NHS medical guidelines. | 24/7 educational guidance with strict safety guardrails preventing unprescribed dosage changes. |
+| **🧠 Neural Seizure Detection** | 1D-CNN + BiLSTM model running via ONNX Runtime with 10-second STFT windowing. | High-sensitivity binary seizure screening with per-window confidence trajectories. |
+| **📍 19-Lead Lobe Localization** | Physical RMS voltage extraction mapped directly to cerebral lobes (`FP1–PZ`). | Isolates seizure focus across **Frontal, Temporal, Central, Parietal, & Occipital** lobes. |
+| **🚨 Multi-Channel Emergency SOS** | GPS + Cached Location + IP fallback with simultaneous dispatch to WhatsApp, Push, SMS, & Email. | Delivers instant crisis alerts with 1-tap live Google Maps navigation and first-aid instructions. |
+| **💊 Dynamic Intake Scheduler** | Intelligent frequency mapping (`BID, TID, QID`) to timed dosing windows (`08:00 AM`, `02:00 PM`, `08:00 PM`). | Tracks 7-day and 30-day adherence percentages, logs late intakes, and monitors compliance streaks. |
+| **🤝 Granular Care Networks** | Many-to-many junction networks (`patient_doctor_networks`, `patient_caretaker_networks`). | Empowers caregivers and physicians to monitor patient health records and emergency contacts via proxy. |
+| **📄 Clinical PDF Dossier** | 2-page print-ready medical report with Latin-1 typography sanitization and branded data cards. | Provides immediate diagnostic documentation for clinical outpatient appointments. |
+| **🤖 Evidence-Grounded AI** | MiniLM vector-embedded assistant grounded in clinical epilepsy guidelines (ILAE, AAN, NHS). | 24/7 patient guidance with programmatic refusals for dosage adjustments and definitive diagnoses. |
 
 ---
 
-## 2. System Architecture
+## 2. Neural EEG Pipeline & Spatial Localization
 
-EpiCare is designed as an asynchronous, decoupled micro-monolith built for high throughput and clinical data safety:
-
-```text
-EpiCare/
-├── backend/                       # FastAPI (Python 3.14 / 3.11) High-Performance Core
-│   ├── app/
-│   │   ├── api/                   # Versioned REST Routers & Dependency Injection Guards
-│   │   │   ├── deps.py            # RBAC RoleChecker, VerifiedDoctor & Proxy Guards
-│   │   │   └── v1/                # auth, eeg, medications, lifestyle, emergency, connections, admin
-│   │   ├── core/                  # Security tokens, config, exceptions, logging & CORS
-│   │   ├── db/                    # Async PostgreSQL engine & SQLAlchemy 2.0 sessions
-│   │   ├── ml/                    # ONNX model loader, registry & tensor parity contracts
-│   │   ├── models/                # SQLAlchemy ORM schemas, Enums & Junction Networks
-│   │   ├── schemas/               # Pydantic v2 strict serialization models
-│   │   ├── services/              # Domain logic: spatial localization, SOS, PDF, email, feature engine
-│   │   └── scheduler/             # Background job automation & adherence workers
-│   ├── alembic/                   # Database schema evolution & additive migrations
-│   └── tests/                     # Pytest suite with mock EEG fixtures & API contracts
-├── frontend/                      # React 18 + Vite 6 + TypeScript Responsive SPA
-│   ├── src/
-│   │   ├── api/                   # Typed Axios API clients with auto-refresh interceptors
-│   │   ├── components/            # Reusable UI library (Bento Cards, Modals, Radar Dots, Inputs)
-│   │   ├── features/              # Modular feature domains:
-│   │   │   ├── auth/              # Dual-token login, OTP registration, and password recovery
-│   │   │   ├── dashboard/         # Patient Care Pulse, Seizure Countdown, Bento Grid
-│   │   │   ├── eeg/               # Multi-lead waveform visualizer & spectrogram heatmaps
-│   │   │   ├── medications/       # Daily intake timeline, dose logging, & adherence audits
-│   │   │   ├── emergency/         # Crisis protocols, contact management, & SOS trigger
-│   │   │   ├── records/           # Clinical document vault & PDF dossier export
-│   │   │   ├── doctor/            # Physician workspace, diagnostic review, & patient roster
-│   │   │   ├── caretaker/         # Caregiver dashboard & multi-patient proxy console
-│   │   │   ├── admin/             # Platform analytics & doctor PMDC verification queue
-│   │   │   └── chat/              # Grounded clinical RAG assistant with multi-session history
-│   │   ├── hooks/                 # Custom React hooks (useAuth, useGeolocation, useQuery)
-│   │   └── types/                 # Universal TypeScript definitions matching backend contracts
-├── models/                        # Versioned ONNX model artifacts & current.json manifest
-└── docs/                          # In-depth architectural specifications & database contracts
-```
-
----
-
-## 3. Roles & Permission Model (RBAC)
-
-EpiCare enforces strict **Role-Based Access Control (RBAC)** paired with **Attribute-Based Access Control (ABAC)** for patient-doctor and patient-caretaker relationships:
-
-```mermaid
-graph LR
-    User[Authenticated User] --> Check{User Role}
-    Check -->|PATIENT| P[Patient Console: Upload EEG, Manage Meds, Trigger SOS]
-    Check -->|DOCTOR| D[Doctor Console: Review Diagnostics, Approve Connections]
-    Check -->|CARETAKER| C[Caretaker Console: Proxy Monitor Patients, View Emergency Contacts]
-    Check -->|ADMIN| A[Admin Console: Verify PMDC, Manage Users, Platform Metrics]
-```
-
-### 3.1 Role Breakdown
-
-| Role Enum | DB Storage | Primary Responsibilities & Permissions |
-| :--- | :--- | :--- |
-| **`PATIENT`** | `user_role_enum` | Uploads personal EEGs, manages daily prescriptions, logs lifestyle triggers, and triggers SOS alerts. |
-| **`DOCTOR`** | `user_role_enum` | Must provide a valid PMDC number; gains access to review connected patients' EEG recordings, diagnostic reports, and medical history once PMDC-verified by an Admin. |
-| **`CARETAKER`** | `user_role_enum` | Designated family member or emergency contact; receives real-time crisis alerts and has proxy read-access to their connected patients' medical records and care network. |
-| **`ADMIN`** | `user_role_enum` | Platform administrator; audits platform health metrics, suspends/activates accounts, and reviews doctor PMDC credentials. |
-
----
-
-## 4. Neural EEG Pipeline & Spatial Localization
-
-The EEG processing pipeline handles clinical recordings of **arbitrary duration** (from 10-second segments to 1.5+ hour recordings) with full 10–20 standard montage harmonization:
+EpiCare processes continuous clinical recordings of **arbitrary duration** (from brief 10-second checks to 1.5+ hour recordings) using a dual-stream neural and spatial architecture:
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as Patient / Clinician
-    participant API as FastAPI /eeg/upload
-    participant S3 as AWS S3 Storage
-    participant Engine as EEG Analysis Engine
-    participant ML as ONNX Runtime (CNN+BiLSTM)
-    participant Spatial as Spatial Localization Engine
+    actor Clinician as 👤 Patient / Clinician
+    participant Gateway as 🌐 FastAPI Gateway (/eeg)
+    participant S3 as 🪣 AWS S3 Storage (s3v4)
+    participant Pipeline as 🔬 Preprocessing Engine
+    participant ONNX as 🧠 1D-CNN + BiLSTM Model
+    participant LobeEngine as 🗺️ Lobe Localization Engine
 
-    User->>API: Upload EDF / CSV recording
-    API->>S3: Stream to S3 bucket (s3v4 Signature)
-    API->>User: Return EegSession (status: UPLOADED)
-    User->>API: Trigger /eeg/sessions/{id}/analyze
-    API->>S3: Read raw recording bytes
-    API->>Engine: Harmonize 19 electrodes & resample to 256Hz
-    Engine->>Engine: Bandpass 0.5–70Hz + 50/60Hz Notch filter
-    Engine->>Engine: Extract Physical RMS Lead Power [N, 19]
-    Engine->>Engine: 10s Windowing & STFT Spectrogram [N, 1, 70, 19]
-    Engine->>ML: Run ONNX Seizure Classifier
-    ML-->>Engine: Window Seizure Probabilities [N]
-    Engine->>Spatial: Correlate Seizure Windows with Lead Power
-    Spatial-->>API: Anatomical Lobe Dominance & Lateralization (L/R)
-    API-->>User: Complete Diagnostic Session (JSON + Spectrogram)
+    Clinician->>Gateway: Upload EDF / CSV Recording
+    Gateway->>S3: Stream Raw File with Secure Storage Key
+    Gateway->>Clinician: Return EegSession (Status: UPLOADED)
+
+    Clinician->>Gateway: Trigger POST /sessions/{id}/analyze
+    Gateway->>S3: Fetch File Bytes
+    Gateway->>Pipeline: Harmonize 10-20 Leads & Resample (256Hz)
+    
+    rect rgb(15, 23, 42)
+        Note over Pipeline: Signal Filtering (0.5–70 Hz Bandpass + 50/60 Hz Notch)
+        Pipeline->>Pipeline: Extract Physical Lead RMS Voltage Matrix [N, 19]
+        Pipeline->>Pipeline: Generate 10s Window STFT Spectrogram [N, 1, 70, 19]
+    end
+
+    par Neural Classification
+        Pipeline->>ONNX: Execute Seizure Probability Inference
+        ONNX-->>Gateway: Temporal Seizure Curve [N Probabilities]
+    and Spatial Localization
+        Pipeline->>LobeEngine: Correlate Seizure Windows with 19-Lead Power
+        LobeEngine-->>Gateway: Anatomical Lobe Dominance & Hemisphere Lateralization
+    end
+
+    Gateway->>Clinician: Return Diagnostic Session (JSON + High-Res Spectrogram)
 ```
 
-### 4.1 Canonical 19-Electrode 10–20 Configuration
-EpiCare maps all incoming lead names to the international 10–20 standard:
+### 10–20 International Lead Configuration
+EpiCare maps all incoming lead aliases to the standard 19-channel array:
 - **Frontal Lobe:** `FP1, FP2, F7, F8, F3, F4, FZ`
 - **Temporal Lobe:** `T3 (T7), T4 (T8), T5 (P7), T6 (P8)`
-- **Central Region (Motor Strip):** `C3, C4, CZ`
+- **Central Region (Rolandic Motor Strip):** `C3, C4, CZ`
 - **Parietal Lobe:** `P3, P4, PZ`
 - **Occipital Lobe (Visual Cortex):** `O1, O2`
 
 ---
 
+## 3. System Architecture
+
+EpiCare is constructed as an asynchronous, modular micro-monolith designed for strict medical data isolation and high throughput:
+
+```text
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                                    REACT 18 SPA                                        │
+│  Patient Console  │  Doctor Workspace  │  Caretaker Dashboard  │  Admin Management     │
+└───────────────────────────────────────────┬────────────────────────────────────────────┘
+                                            │ HTTP / REST & Secure HttpOnly Cookies
+                                            ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              FASTAPI ASYNC ENGINE CORE                                 │
+│  ┌──────────────────────┐  ┌──────────────────────┐  ┌──────────────────────────────┐  │
+│  │   Auth & Security    │  │   EEG Analysis Hub   │  │   Emergency Dispatch Engine  │  │
+│  │   JWT + Email OTP    │  │   ONNX CNN + BiLSTM  │  │   GPS + FCM + WhatsApp + SMS │  │
+│  └──────────────────────┘  └──────────────────────┘  └──────────────────────────────┘  │
+│  ┌──────────────────────┐  ┌──────────────────────┐  ┌──────────────────────────────┐  │
+│  │  Medication Engine   │  │  Clinical PDF Engine │  │   RAG Clinical Assistant     │  │
+│  │  BID/TID Dosing & Log│  │  2-Page Dossier Gen  │  │   MiniLM Vector Knowledge    │  │
+│  └──────────────────────┘  └──────────────────────┘  └──────────────────────────────┘  │
+└──────────────────┬────────────────────────┬────────────────────────────┬───────────────┘
+                   │                        │                            │
+                   ▼                        ▼                            ▼
+┌──────────────────────────────┐ ┌──────────────────────────┐ ┌──────────────────────────┐
+│      POSTGRESQL 15 DB        │ │       REDIS QUEUE        │ │      AWS S3 STORAGE      │
+│  27 Relational Tables + RBAC │ │  Background Task Worker  │ │  s3v4 Signature Storage  │
+└──────────────────────────────┘ └──────────────────────────┘ └──────────────────────────┘
+```
+
+---
+
+## 4. Role Ecosystem & Access Model
+
+EpiCare enforces a strict **Role-Based Access Control (RBAC)** architecture with granular proxy permissions:
+
+```mermaid
+graph TD
+    classDef patient fill:#042f2e,stroke:#14b8a6,stroke-width:2px,color:#5eead4,font-weight:bold,rx:8px,ry:8px;
+    classDef doctor fill:#172554,stroke:#60a5fa,stroke-width:2px,color:#bfdbfe,font-weight:bold,rx:8px,ry:8px;
+    classDef caretaker fill:#3b0764,stroke:#c084fc,stroke-width:2px,color:#e9d5ff,font-weight:bold,rx:8px,ry:8px;
+    classDef admin fill:#450a0a,stroke:#f87171,stroke-width:2px,color:#fecaca,font-weight:bold,rx:8px,ry:8px;
+
+    User([Authenticated User]):::patient --> RoleCheck{Role Verification}
+
+    RoleCheck -->|PATIENT| P["👤 Patient Portal<br/>• Upload Personal EEG<br/>• Daily Medication Tracker<br/>• Trigger Emergency SOS"]:::patient
+    RoleCheck -->|DOCTOR| D["🩺 Doctor Workspace<br/>• Review Patient EEGs<br/>• Approve Connection Requests<br/>• PMDC Credentials Verification"]:::doctor
+    RoleCheck -->|CARETAKER| C["🛡️ Caretaker Portal<br/>• Proxy Monitor Connected Patients<br/>• Real-Time Crisis Notifications<br/>• View Care Network & Doctors"]:::caretaker
+    RoleCheck -->|ADMIN| A["⚙️ Admin Console<br/>• PMDC Doctor Verification Queue<br/>• User Account Management<br/>• Platform Health Metrics"]:::admin
+```
+
+---
+
 ## 5. Multi-Channel Emergency SOS Engine
 
-When a patient triggers an emergency alert, EpiCare resolves their location through a 3-tier fallback strategy and dispatches high-priority notifications across 4 independent delivery channels simultaneously:
+When an emergency is triggered, EpiCare resolves the patient's location using a 3-tier fallback strategy and broadcasts high-priority alerts across 4 delivery channels in parallel:
 
-```text
-               ┌──────────────────────────────────────────────┐
-               │         PATIENT TRIGGERS SOS ALERT           │
-               └──────────────────────┬───────────────────────┘
-                                      │
-                                      ▼
-               ┌──────────────────────────────────────────────┐
-               │           3-Tier Location Resolver           │
-               │  1. High-Accuracy GPS (5s timeout)          │
-               │  2. Recent 5-Minute Geolocation Cache       │
-               │  3. IP-Based Geolocation Fallback            │
-               └──────────────────────┬───────────────────────┘
-                                      │
-       ┌──────────────────────────────┼──────────────────────────────┐
-       │                              │                              │
-       ▼                              ▼                              ▼
-┌──────────────┐              ┌──────────────┐              ┌──────────────────┐
-│ Firebase FCM │              │ Meta / Twilio│              │  HTML Rich Email │
-│ Push Alert   │              │ WhatsApp/SMS │              │  - 1-Tap Maps Nav│
-│ To Caregiver │              │ Direct Text  │              │  - First-Aid Card│
-└──────────────┘              └──────────────┘              └──────────────────┘
+```mermaid
+flowchart TD
+    classDef trigger fill:#7f1d1d,stroke:#ef4444,stroke-width:2px,color:#fecaca,font-weight:bold,rx:10px,ry:10px;
+    classDef geo fill:#042f2e,stroke:#14b8a6,stroke-width:2px,color:#5eead4,font-weight:bold,rx:8px,ry:8px;
+    classDef dispatch fill:#172554,stroke:#3b82f6,stroke-width:2px,color:#bfdbfe,font-weight:bold,rx:8px,ry:8px;
+    classDef container fill:#0f172a,stroke:#334155,stroke-width:1.5px,color:#94a3b8,rx:12px,ry:12px;
+
+    Start["🚨 Patient Triggers Emergency SOS"]:::trigger
+
+    subgraph LocationResolver ["  3-TIER LOCATION RESOLVER  "]
+        G1["🛰️ Level 1: High-Accuracy GPS (5s Timeout)"]:::geo
+        G2["💾 Level 2: Recent 5-Minute Geolocation Cache"]:::geo
+        G3["🌐 Level 3: IP-Based Geolocation Fallback"]:::geo
+        G1 -->|On Timeout| G2 -->|On Cache Miss| G3
+    end
+
+    subgraph Channels ["  PARALLEL MULTI-CHANNEL BROADCAST  "]
+        C1["📲 Firebase FCM Push<br/>Instant Background Notification"]:::dispatch
+        C2["💬 WhatsApp Business API<br/>Direct Emergency Alert Text"]:::dispatch
+        C3["📟 Twilio SMS<br/>Direct Mobile Carrier Alert"]:::dispatch
+        C4["✉️ Responsive HTML Email<br/>Live Google Maps Link + First-Aid Guide"]:::dispatch
+    end
+
+    Start --> LocationResolver
+    LocationResolver --> Channels
+
+    class LocationResolver,Channels container;
 ```
 
 ---
 
-## 6. Database Schema Overview
-
-The database is built on **PostgreSQL 15** with 27 relational tables organized into clear functional domains:
-
-```text
-┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
-│        USERS         │   │   PATIENT_PROFILES   │   │   DOCTOR_PROFILES    │
-│ id, email, password, │──<│ id, user_id, DOB,    │   │ id, user_id, PMDC,   │
-│ phone, role, is_active│   │ blood_type, timezone │   │ specialty, verified  │
-└──────────────────────┘   └──────────────────────┘   └──────────────────────┘
-           │                          │                          │
-           │                          ├──────────────────────────┤
-           │                          ▼                          ▼
-           │             ┌─────────────────────────────────────────────┐
-           │             │          JUNCTION NETWORKS                  │
-           │             │ patient_doctor_networks (PENDING / ACTIVE)  │
-           │             │ patient_caretaker_networks (PENDING/ACTIVE) │
-           │             └─────────────────────────────────────────────┘
-           │
-           ├──────────────────────────┬──────────────────────────┐
-           ▼                          ▼                          ▼
-┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
-│     EEG_SESSIONS     │   │     MEDICATIONS      │   │      SOS_EVENTS      │
-│ id, user_id, file,   │   │ id, user_id, dosage, │   │ id, user_id, lat,    │
-│ status, duration,    │   │ frequency, doctor_id │   │ lon, status, address │
-│ spatial_localization │   └──────────┬───────────┘   └──────────┬───────────┘
-└──────────┬───────────┘              ▼                          ▼
-           ▼               ┌──────────────────────┐   ┌──────────────────────┐
-┌──────────────────────┐   │   MEDICATION_LOGS    │   │    SOS_DELIVERIES    │
-│     PREDICTIONS      │   │ id, medication_id,   │   │ id, event_id,        │
-│ id, session_id,      │   │ taken_at, status     │   │ channel, status      │
-│ probability, class   │   └──────────────────────┘   └──────────────────────┘
-└──────────────────────┘
-```
-
----
-
-## 7. Comprehensive API Reference
+## 6. Comprehensive API Reference
 
 Base URL: `/api/v1` • Interactive Swagger UI: `/docs` • ReDoc: `/redoc`
 
-### 7.1 Authentication & Profile Management
-| Method | Endpoint | Access | Description |
+### Authentication & User Profiles
+| Method | Endpoint | Access | Function |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/register` | Public | Register new user (`PATIENT`, `DOCTOR`, `CARETAKER`). Generates email OTP. |
-| `POST` | `/auth/verify-email` | Public | Verifies 6-digit OTP and activates account. |
+| `POST` | `/auth/register` | Public | Registers a new user (`PATIENT`, `DOCTOR`, `CARETAKER`) and dispatches email OTP. |
+| `POST` | `/auth/verify-email` | Public | Verifies 6-digit OTP and activates the user account. |
 | `POST` | `/auth/login` | Public | Authenticates credentials; returns Access Token and sets HttpOnly Refresh Cookie. |
-| `POST` | `/auth/refresh` | Public | Exchanges refresh cookie for new token pair. |
-| `GET` | `/users/me` | Authenticated | Fetches current authenticated user profile. |
-| `PUT` | `/users/me/profile` | Authenticated | Upserts role-specific profile details. |
+| `POST` | `/auth/refresh` | Public | Exchanges secure cookie for new token pair. |
+| `GET` | `/users/me` | Authenticated | Fetches current user profile and role metadata. |
+| `PUT` | `/users/me/profile` | Authenticated | Upserts role-specific demographic and medical details. |
 
-### 7.2 Neural EEG Analysis
-| Method | Endpoint | Access | Description |
+### Neural EEG Analysis
+| Method | Endpoint | Access | Function |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/eeg/upload` | Patient / Doctor | Uploads EDF or CSV recording to AWS S3. |
-| `GET` | `/eeg/sessions` | Authenticated | Lists paginated EEG sessions with status and metadata. |
-| `GET` | `/eeg/sessions/{id}` | Authenticated | Fetches session detail including spatial lobe localization data. |
-| `POST` | `/eeg/sessions/{id}/analyze` | Patient / Doctor | Runs ONNX BiLSTM inference and spatial localization engine. |
-| `GET` | `/eeg/sessions/{id}/spectrogram`| Authenticated | Streams high-resolution STFT spectrogram image. |
+| `POST` | `/eeg/upload` | Patient / Doctor | Uploads EDF/CSV recording to AWS S3 storage. |
+| `GET` | `/eeg/sessions` | Authenticated | Fetches paginated EEG sessions with status and timing metadata. |
+| `GET` | `/eeg/sessions/{id}` | Authenticated | Fetches full session detail including anatomical lobe localization. |
+| `POST` | `/eeg/sessions/{id}/analyze` | Patient / Doctor | Executes ONNX CNN+BiLSTM model and spatial localization engine. |
+| `GET` | `/eeg/sessions/{id}/spectrogram` | Authenticated | Streams high-resolution STFT spectrogram image. |
 
-### 7.3 Medications & Adherence
-| Method | Endpoint | Access | Description |
+### Medications & Adherence
+| Method | Endpoint | Access | Function |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/medications/daily-schedule` | Patient / Caretaker | Returns today's dynamic dosing windows (Morning, Noon, Night). |
+| `GET` | `/medications/daily-schedule` | Patient / Caretaker | Returns today's active dosing slots (Morning, Noon, Night). |
 | `POST` | `/medications` | Patient / Doctor | Adds a new medication regimen. |
-| `POST` | `/medications/{id}/logs` | Patient / Caretaker | Records intake dose as `TAKEN`, `MISSED`, or `SKIPPED`. |
-| `GET` | `/medications/logs` | Patient / Caretaker | Fetches historical adherence logs (up to 200 items per query). |
-| `GET` | `/medications/adherence-stats` | Patient / Caretaker | Computes 7-day and 30-day adherence percentages and current streak. |
+| `POST` | `/medications/{id}/logs` | Patient / Caretaker | Logs intake dose as `TAKEN`, `MISSED`, or `SKIPPED`. |
+| `GET` | `/medications/logs` | Patient / Caretaker | Fetches historical adherence audit logs (up to 200 items per query). |
+| `GET` | `/medications/adherence-stats` | Patient / Caretaker | Calculates 7-day and 30-day compliance percentages and streaks. |
 
-### 7.4 Emergency SOS & Care Networks
-| Method | Endpoint | Access | Description |
+### Emergency SOS & Care Networks
+| Method | Endpoint | Access | Function |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/sos/trigger` | Patient | Triggers immediate multi-channel crisis dispatch. |
-| `GET` | `/emergency/contacts` | Patient / Caretaker | Returns verified emergency contact list (supports proxy lookup). |
+| `POST` | `/sos/trigger` | Patient | Dispatches real-time crisis alert across all channels. |
+| `GET` | `/emergency/contacts` | Patient / Caretaker | Returns emergency contacts (supports caretaker proxy lookup). |
 | `POST` | `/emergency/contacts` | Patient | Adds or updates an emergency contact. |
 | `GET` | `/connections/patient/doctors` | Patient / Caretaker | Returns approved healthcare providers in patient care network. |
 | `POST` | `/connections/doctors/request` | Patient | Sends connection request to a PMDC-verified doctor. |
-| `POST` | `/connections/doctors/approve/{id}`| Doctor (Verified)| Approves patient connection request. |
+| `POST` | `/connections/doctors/approve/{id}` | Doctor (Verified) | Approves patient connection request. |
 
-### 7.5 Administration & Platform Operations
-| Method | Endpoint | Access | Description |
+### Administration & Operations
+| Method | Endpoint | Access | Function |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/admin/dashboard/metrics` | Admin | Aggregates global system counts, active users, and logs. |
-| `GET` | `/admin/doctors/pending` | Admin | Lists doctor profiles awaiting PMDC verification. |
-| `PATCH`| `/admin/doctors/{id}/verify` | Admin | Approves or rejects doctor PMDC credentials with email notification. |
-| `PATCH`| `/admin/users/{id}/status` | Admin | Activates or suspends user accounts. |
+| `GET` | `/admin/dashboard/metrics` | Admin | Aggregates global system user counts, sessions, and activity logs. |
+| `GET` | `/admin/doctors/pending` | Admin | Lists doctors awaiting PMDC certificate verification. |
+| `PATCH` | `/admin/doctors/{id}/verify` | Admin | Approves or rejects doctor PMDC credentials with email notification. |
+| `PATCH` | `/admin/users/{id}/status` | Admin | Activates or suspends user accounts. |
 
 ---
 
-## 8. Getting Started & Local Development
+## 7. Getting Started & Local Development
 
-### 8.1 Prerequisites
-- **Python:** `3.11+` (developed on `3.14`)
+### Prerequisites
+- **Python:** `3.11+` (tested on `3.14`)
 - **Node.js:** `20+` & `npm 10+`
 - **PostgreSQL:** `15+` running on port `5432`
-- **Redis (Optional):** running on port `6379` (in-memory fallback active if omitted)
+- **Redis (Optional):** running on port `6379` (in-memory rate limiting active if omitted)
 
-### 8.2 Backend Setup
+### Backend Setup
 ```bash
 # 1. Navigate to backend directory
 cd backend
@@ -310,16 +303,16 @@ pip install -r requirements.txt
 
 # 4. Configure local environment
 cp .env.example .env
-# Edit .env with your DATABASE_URL, JWT_SECRET, and AWS S3 credentials
+# Configure DATABASE_URL, JWT_SECRET, and AWS S3 credentials
 
-# 5. Run database migrations
+# 5. Apply database migrations
 alembic upgrade head
 
-# 6. Start the development server
+# 6. Start development server
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 8.3 Frontend Setup
+### Frontend Setup
 ```bash
 # 1. Navigate to frontend directory
 cd frontend
@@ -329,44 +322,21 @@ npm install
 
 # 3. Start development server
 npm run dev
-# App will launch at http://localhost:5173
-```
-
-### 8.4 Running Tests & Verification
-```bash
-# Backend Pytest Suite
-cd backend
-pytest -v
-
-# Frontend TypeScript & Build Check
-cd frontend
-npm run build
+# App launches at http://localhost:5173
 ```
 
 ---
 
-## 9. Production Deployment
+## 8. Clinical Guardrails & Ethical AI
 
-EpiCare is optimized for automated cloud deployments:
-
-- **Backend & Worker:** Deployed on **Railway** via Dockerfile with automated Redis worker synchronization.
-- **Object Storage:** **AWS S3** with IAM least-privilege policies and Signature Version 4 (`s3v4`).
-- **Database:** Managed **PostgreSQL 15** instance with automated connection pooling.
-- **Frontend SPA:** Deployed on **Vercel** with automatic CDN edge caching and client-side routing rewrites.
+1. **Diagnostic Decision Support Boundary:** The ONNX seizure classifier functions strictly as an assistive screening tool and explicitly disclaims definitive clinical diagnoses.
+2. **Prescription Safety:** The AI assistant and recommendation systems are programmatically restricted from modifying drug dosages or prescribing medication.
+3. **Cryptographic Security:** Passwords and OTP verification codes are hashed using `bcrypt` with unique per-user salts.
+4. **Data Isolation:** Uploaded EEG recordings are referenced via UUID storage keys with strict ABAC authorization preventing unauthorized cross-patient data access.
 
 ---
 
-## 10. Security & Clinical Guardrails
-
-1. **Cryptographic Integrity:** Passwords and OTP tokens are hashed using `bcrypt` with unique per-user salts.
-2. **Access Token Isolation:** Short-lived access tokens (30 min) paired with secure `HttpOnly`, `SameSite=Lax` refresh cookies.
-3. **Clinical Decision Support Boundary:** The ONNX seizure classifier functions strictly as an assistive screening tool and explicitly disclaims definitive clinical diagnoses.
-4. **Prescription Authority:** AI chat and recommender modules are programmatically forbidden from modifying drug dosages or prescribing controlled substances.
-5. **Data Protection:** All storage keys are generated using UUIDv4 abstractions preventing directory traversal.
-
----
-
-## 11. License & Acknowledgments
+## 9. License & Acknowledgments
 
 - **Developed for:** Advanced Final Year Engineering Project (FYP) in Clinical Neuroscience & Artificial Intelligence.
 - **Dataset Acknowledgments:** CHB-MIT Scalp EEG Database (Boston Children's Hospital / MIT).
