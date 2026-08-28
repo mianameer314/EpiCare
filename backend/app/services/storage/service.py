@@ -113,8 +113,9 @@ def get_storage_service() -> StorageService:
     if _service is not None:
         return _service
 
-    provider_name = (settings.STORAGE_PROVIDER or "local").strip().lower()
-    if provider_name in ("local", ""):
+    raw_provider = settings.STORAGE_PROVIDER or "local"
+    provider_name = str(raw_provider).strip().strip("'\"").lower()
+    if not provider_name or provider_name in ("local", ""):
         provider: StorageProvider = LocalStorageProvider()
     elif provider_name == "s3":
         from app.services.storage.s3 import S3StorageProvider

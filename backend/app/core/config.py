@@ -189,6 +189,25 @@ class Settings(BaseSettings):
             self.MAIL_PASSWORD = self.MAIL_PASSWORD.strip().strip("'\"")
         if self.MAIL_SERVER:
             self.MAIL_SERVER = self.MAIL_SERVER.strip().strip("'\"")
+        if self.STORAGE_PROVIDER:
+            self.STORAGE_PROVIDER = self.STORAGE_PROVIDER.strip().strip("'\"").lower()
+        if self.LOCAL_STORAGE_PATH:
+            self.LOCAL_STORAGE_PATH = self.LOCAL_STORAGE_PATH.strip().strip("'\"")
+        if self.ALLOWED_EEG_EXTENSIONS:
+            self.ALLOWED_EEG_EXTENSIONS = self.ALLOWED_EEG_EXTENSIONS.strip().strip("'\"")
+        if self.AWS_ACCESS_KEY_ID:
+            self.AWS_ACCESS_KEY_ID = self.AWS_ACCESS_KEY_ID.strip().strip("'\"")
+        if self.AWS_SECRET_ACCESS_KEY:
+            self.AWS_SECRET_ACCESS_KEY = self.AWS_SECRET_ACCESS_KEY.strip().strip("'\"")
+        if self.AWS_REGION:
+            self.AWS_REGION = self.AWS_REGION.strip().strip("'\"")
+        if self.AWS_BUCKET_NAME:
+            self.AWS_BUCKET_NAME = self.AWS_BUCKET_NAME.strip().strip("'\"")
+        if self.AWS_ENDPOINT_URL:
+            self.AWS_ENDPOINT_URL = self.AWS_ENDPOINT_URL.strip().strip("'\"")
+        if self.MODEL_ROOT:
+            self.MODEL_ROOT = self.MODEL_ROOT.strip().strip("'\"")
+
         # Clean Database URL: ensure async driver for create_async_engine
         if self.DATABASE_URL:
             cleaned_db = self.DATABASE_URL.strip().strip("'\"")
