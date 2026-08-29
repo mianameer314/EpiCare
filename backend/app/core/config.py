@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     
     # Firebase Cloud Messaging & Web Push
     FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
     FIREBASE_PROJECT_ID: str = "epicare-2fc46"
     FIREBASE_WEB_API_KEY: str = ""
     FIREBASE_WEB_AUTH_DOMAIN: str = ""
@@ -240,7 +241,7 @@ class Settings(BaseSettings):
                 raise ValueError("DATABASE_URL is required and cannot be SQLite in production")
             if not self.CORS_ORIGINS or "*" in self.CORS_ORIGINS or "localhost" in self.CORS_ORIGINS or "127.0.0.1" in self.CORS_ORIGINS:
                 raise ValueError("Production CORS_ORIGINS must be explicit and cannot allow wildcard (*) or localhost")
-            if self.SOS_PROVIDER == "firebase" and not self.FIREBASE_CREDENTIALS_PATH and not os.environ.get("FIREBASE_CREDENTIALS_JSON"):
+            if self.SOS_PROVIDER == "firebase" and not self.FIREBASE_CREDENTIALS_PATH and not self.FIREBASE_CREDENTIALS_JSON and not os.environ.get("FIREBASE_CREDENTIALS_JSON"):
                 raise ValueError("Firebase requires service-account credentials in production")
         return self
 
