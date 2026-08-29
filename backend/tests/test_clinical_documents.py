@@ -199,7 +199,16 @@ def test_eeg_visibility_toggle_and_filtering(client: TestClient):
     items = pat_sessions_res.json()["items"]
     assert not any(s["id"] == session_id for s in items)
 
-    # Doctor toggles visibility to True
+    # An unconnected doctor attempting to toggle visibility MUST be rejected (403 Forbidden)
+    unconnected_doc_headers, _ = _create_verified_user(client, "DOCTOR", "dr_unconnected_vis")
+    unauth_vis_res = client.patch(
+        f"/api/v1/eeg/sessions/{session_id}/visibility",
+        headers=unconnected_doc_headers,
+        json={"is_shared_with_patient": True},
+    )
+    assert unauth_vis_res.status_code == 403
+
+    # Connected Doctor toggles visibility to True
     vis_res = client.patch(
         f"/api/v1/eeg/sessions/{session_id}/visibility",
         headers=doc_headers,

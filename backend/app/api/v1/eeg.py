@@ -11,7 +11,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPExcepti
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbDep, TargetPatientIdForRead, TargetPatientIdForDiagnosticUpload
-from app.core.exceptions import not_found_error
+from app.core.exceptions import forbidden_error, not_found_error
+from app.models.doctor_profile import DoctorProfile
+from app.models.patient_profile import PatientProfile
+from app.models.networks import PatientDoctorNetwork
+from app.models.enums import ConnectionStatus, UserRole
 from app.rate_limit import UPLOAD_LIMIT
 from app.schemas.eeg_session import AnalysisJobOut, EegSessionList, EegSessionOut
 from app.schemas.prediction import PredictionOut
@@ -139,6 +143,28 @@ async def update_eeg_visibility(
     session = result.scalar_one_or_none()
     if not session:
         raise not_found_error("SESSION_NOT_FOUND", "EEG session not found.")
+
+    # Object-level authorization: ensure doctor is connected to the patient who owns this session
+    if current_user.role == UserRole.DOCTOR:
+        doctor_prof_res = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))
+        doctor_profile = doctor_prof_res.scalar_one_or_none()
+        if not doctor_profile:
+            raise forbidden_error("Doctor profile not found.")
+
+        patient_prof_res = await db.execute(select(PatientProfile).where(PatientProfile.user_id == session.user_id))
+        patient_profile = patient_prof_res.scalar_one_or_none()
+        if not patient_profile:
+            raise forbidden_error("Patient profile not found.")
+
+        net_res = await db.execute(
+            select(PatientDoctorNetwork).where(
+                PatientDoctorNetwork.doctor_id == doctor_profile.id,
+                PatientDoctorNetwork.patient_id == patient_profile.id,
+                PatientDoctorNetwork.relationship_status == ConnectionStatus.ACTIVE
+            )
+        )
+        if not net_res.scalar_one_or_none():
+            raise forbidden_error("You do not have an active clinical connection with the patient who owns this EEG session.")
 
     session.is_shared_with_patient = body.is_shared_with_patient
     await db.commit()
