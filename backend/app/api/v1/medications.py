@@ -314,9 +314,11 @@ async def get_adherence_stats(
     )
     taken_30d, total_30d = res_30d.one()
 
-    # Active medications
+    # Active medications with explicit schedules
     active_meds_res = await db.execute(
-        select(Medication).where(
+        select(Medication)
+        .options(selectinload(Medication.schedules))
+        .where(
             Medication.user_id == target_user_id, Medication.is_active == True
         )
     )
@@ -324,8 +326,10 @@ async def get_adherence_stats(
     active_count = len(active_meds)
 
     now_local = datetime.now().astimezone()
+    now_time = now_local.time()
     now_hour = now_local.hour
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_weekday = now_local.weekday()
 
     # Check today's taken logs count
     res_today = await db.execute(
@@ -337,24 +341,39 @@ async def get_adherence_stats(
     )
     taken_today = res_today.scalar() or 0
 
-    # Calculate elapsed cutoff slots today across active medications
+    # Calculate expected elapsed scheduled slots today across active medications
     elapsed_slots_today = 0
     for med in active_meds:
-        freq_lower = (med.frequency or "").lower()
-        if "tid" in freq_lower or "three" in freq_lower:
-            if now_hour >= 18:
-                elapsed_slots_today += 2
-            elif now_hour >= 12:
-                elapsed_slots_today += 1
-        elif "bid" in freq_lower or "twice" in freq_lower or "morning and night" in freq_lower:
-            if now_hour >= 12:
-                elapsed_slots_today += 1
-        elif "morning" in freq_lower:
-            if now_hour >= 12:
-                elapsed_slots_today += 1
+        if med.schedules:
+            for schedule in med.schedules:
+                if schedule.days_of_week and isinstance(schedule.days_of_week, list):
+                    if today_weekday not in schedule.days_of_week and str(today_weekday) not in schedule.days_of_week:
+                        continue
+                if schedule.scheduled_time <= now_time:
+                    elapsed_slots_today += 1
+        else:
+            freq_lower = (med.frequency or "").lower()
+            if "tid" in freq_lower or "three" in freq_lower or "3 times" in freq_lower:
+                if now_hour >= 21:
+                    elapsed_slots_today += 3
+                elif now_hour >= 16:
+                    elapsed_slots_today += 2
+                elif now_hour >= 11:
+                    elapsed_slots_today += 1
+            elif "bid" in freq_lower or "twice" in freq_lower or "2 times" in freq_lower or "morning and night" in freq_lower:
+                if now_hour >= 20:
+                    elapsed_slots_today += 2
+                elif now_hour >= 11:
+                    elapsed_slots_today += 1
+            elif "night" in freq_lower or "bedtime" in freq_lower or "evening" in freq_lower or "hs" in freq_lower:
+                if now_hour >= 21:
+                    elapsed_slots_today += 1
+            else:
+                if now_hour >= 11:
+                    elapsed_slots_today += 1
 
-    # Effective unlogged missed slots today
-    unlogged_missed_today = max(0, elapsed_slots_today - max(0, (taken_today - 1) if taken_today > 0 else 0))
+    # Explicit schedule-based unlogged missed slots today
+    unlogged_missed_today = max(0, elapsed_slots_today - taken_today)
     effective_total_7d = max(total_7d or 0, (taken_7d or 0) + unlogged_missed_today)
     effective_taken_7d = taken_7d or 0
 
