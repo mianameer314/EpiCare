@@ -13,16 +13,19 @@ def _setup_doctor_and_patient(client: TestClient, prefix: str):
     # 1. Register Patient
     pt_email = f"pt_{prefix}@example.com"
     pt_phone = f"+923{str(uuid.uuid4().int)[:9]}"
-    client.post("/api/v1/auth/register", json={
-        "email": pt_email, "password": "supersecret123", "full_name": "Patient", "phone_number": pt_phone, "role": "PATIENT"
+    reg_pt = client.post("/api/v1/auth/register", json={
+        "email": pt_email, "password": "Password123!", "full_name": "Patient", "phone_number": pt_phone, "role": "PATIENT"
     })
+    assert reg_pt.status_code == 201, reg_pt.text
     
     # 2. Register Doctor
     dr_email = f"dr_{prefix}@example.com"
     dr_phone = f"+923{str(uuid.uuid4().int)[:9]}"
-    client.post("/api/v1/auth/register", json={
-        "email": dr_email, "password": "supersecret123", "full_name": "Doctor", "phone_number": dr_phone, "role": "DOCTOR", "pmdc_number": f"P-{prefix}"
+    dr_pmdc = f"{str(uuid.uuid4().int)[:5]}-P"
+    reg_dr = client.post("/api/v1/auth/register", json={
+        "email": dr_email, "password": "Password123!", "full_name": "Doctor", "phone_number": dr_phone, "role": "DOCTOR", "pmdc_number": dr_pmdc
     })
+    assert reg_dr.status_code == 201, reg_dr.text
     
     # Verify emails and PMDC
     async def verify_users():
@@ -84,14 +87,14 @@ def _setup_doctor_and_patient(client: TestClient, prefix: str):
     pt_id, dr_id = asyncio.run(verify_users())
     
     # Logins
-    pt_token = client.post("/api/v1/auth/login", json={"email": pt_email, "password": "supersecret123"}).json()["access_token"]
-    dr_token = client.post("/api/v1/auth/login", json={"email": dr_email, "password": "supersecret123"}).json()["access_token"]
+    pt_token = client.post("/api/v1/auth/login", json={"email": pt_email, "password": "Password123!"}).json()["access_token"]
+    dr_token = client.post("/api/v1/auth/login", json={"email": dr_email, "password": "Password123!"}).json()["access_token"]
     pt_headers = {"Authorization": f"Bearer {pt_token}"}
     dr_headers = {"Authorization": f"Bearer {dr_token}"}
     
     # Create Connection
     # Patient requests
-    search = client.get(f"/api/v1/connections/doctors/search?pmdc_number=P-{prefix}", headers=pt_headers).json()["items"][0]
+    search = client.get(f"/api/v1/connections/doctors/search?pmdc_number={dr_pmdc}", headers=pt_headers).json()["items"][0]
     req = client.post("/api/v1/connections/doctors/request", headers=pt_headers, json={"doctor_id": search["doctor_id"]}).json()
     # Doctor approves
     client.post(f"/api/v1/connections/doctors/approve/{req['id']}", headers=dr_headers)

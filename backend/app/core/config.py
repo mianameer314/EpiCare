@@ -2,6 +2,7 @@
 Application configuration.
 Loads all configuration from environment variables (.env locally, container vars in production).
 """
+import os
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -229,7 +230,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self) -> "Settings":
-        """Fail-secure validation for production environment (Finding 8)."""
+        """Fail-secure validation for production environment (Findings 5, 8, 24)."""
         if self.APP_ENV == "production":
             if not self.JWT_SECRET or len(self.JWT_SECRET) < 32:
                 raise ValueError("JWT_SECRET must be at least 32 characters in production")
@@ -237,8 +238,10 @@ class Settings(BaseSettings):
                 raise ValueError("DEBUG must be False in production")
             if not self.DATABASE_URL or "sqlite" in self.DATABASE_URL:
                 raise ValueError("DATABASE_URL is required and cannot be SQLite in production")
-            if not self.CORS_ORIGINS or "*" in self.CORS_ORIGINS:
-                raise ValueError("Production CORS_ORIGINS must be explicit and cannot allow wildcard (*)")
+            if not self.CORS_ORIGINS or "*" in self.CORS_ORIGINS or "localhost" in self.CORS_ORIGINS or "127.0.0.1" in self.CORS_ORIGINS:
+                raise ValueError("Production CORS_ORIGINS must be explicit and cannot allow wildcard (*) or localhost")
+            if self.SOS_PROVIDER == "firebase" and not self.FIREBASE_CREDENTIALS_PATH and not os.environ.get("FIREBASE_CREDENTIALS_JSON"):
+                raise ValueError("Firebase requires service-account credentials in production")
         return self
 
     model_config = SettingsConfigDict(

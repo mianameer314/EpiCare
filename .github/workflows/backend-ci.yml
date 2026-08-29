@@ -58,4 +58,4 @@ jobs:
           JWT_SECRET: "ci-cd-epicare-test-secret-key-32-chars-long"
           MODEL_ROOT: "../models/seizure_detector"
         run: |
-          pytest -v --tb=short || true
+          pytest -v --tb=short

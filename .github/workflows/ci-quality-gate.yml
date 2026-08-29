@@ -61,3 +61,12 @@ jobs:
       - name: 🔍 Bytecode Compilation Check
         run: |
           python -m compileall app
+
+      - name: 🧪 Run Pytest Test Suite
+        env:
+          DATABASE_URL: "sqlite+aiosqlite:///./test.db"
+          TEST_DATABASE_URL: "sqlite+aiosqlite:///./test.db"
+          JWT_SECRET: "ci-cd-epicare-test-secret-key-32-chars-long"
+          MODEL_ROOT: "../models/seizure_detector"
+        run: |
+          pytest -v --tb=short

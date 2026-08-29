@@ -54,7 +54,7 @@ async def _create_user(client: TestClient, role: str = "PATIENT", prefix: str = 
             "full_name": f"Test {role.capitalize()}",
             "phone_number": phone,
             "role": role,
-            "pmdc_number": f"PMDC-{prefix}" if role == "DOCTOR" else None,
+            "pmdc_number": f"{str(uuid.uuid4().int)[:5]}-P" if role == "DOCTOR" else None,
         },
     )
     assert reg_res.status_code == 201, reg_res.text

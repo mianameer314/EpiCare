@@ -40,7 +40,7 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379")
 
 
 # ---------- Database ----------
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="session", autouse=True)
 async def _prepare_database() -> AsyncGenerator[None, None]:
     """Create all tables in the test DB before the session, drop after."""
     from sqlalchemy import text
