@@ -11,6 +11,10 @@ logger = logging.getLogger(__name__)
 
 async def init_superuser() -> None:
     """Initialize the super admin user if they don't already exist."""
+    if not settings.ADMIN_EMAIL or not settings.ADMIN_PASSWORD:
+        logger.info("Admin credentials not configured, skipping super admin initialization.")
+        return
+
     async with SessionLocal() as db:
         try:
             # Check if admin already exists

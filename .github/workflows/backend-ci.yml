@@ -71,6 +71,7 @@ jobs:
           DATABASE_URL: "postgresql+asyncpg://epicare:epicare@localhost:5432/epicare_test"
           TEST_DATABASE_URL: "postgresql+asyncpg://epicare:epicare@localhost:5432/epicare_test"
           JWT_SECRET: "ci-cd-epicare-test-secret-key-32-chars-long"
+          ADMIN_API_KEY: "dev-admin-api-key"
           MODEL_ROOT: "../models/seizure_detector"
           SCHEDULER_ENABLED: "false"
           APP_ENV: "test"
