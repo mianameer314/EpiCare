@@ -82,12 +82,13 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
 
   // ── Mutation: Caregiver Mark Taken on Behalf of Patient ──
   const logDoseMutation = useMutation({
-    mutationFn: async (payload: { medId: number; status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string }) => {
+    mutationFn: async (payload: { medId: number; status: 'TAKEN' | 'MISSED' | 'SKIPPED'; time_window?: string; dose_taken?: string; notes?: string }) => {
       return medicationsApi.logMedicationDose(
         payload.medId,
         {
           status: payload.status,
           dose_taken: payload.dose_taken,
+          time_window: payload.time_window,
           notes: payload.notes || `Caregiver verified intake for ${patient.patient?.full_name}`,
         },
         { patient_user_id: patientUserId }
@@ -103,7 +104,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
     },
   });
 
-  const handleQuickLogDose = (medId: number, status: 'TAKEN' | 'MISSED' = 'TAKEN') => {
+  const handleQuickLogDose = (medId: number, status: 'TAKEN' | 'MISSED' = 'TAKEN', timeWindow?: string) => {
     if (!canProxy) {
       toast.error('Proxy logging is disabled for this patient relationship.');
       return;
@@ -112,6 +113,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
     logDoseMutation.mutate({
       medId,
       status,
+      time_window: timeWindow,
       dose_taken: targetMed?.dosage,
       notes: `Caregiver logged ${status.toLowerCase()} dose on behalf of ${patient.patient?.full_name}`,
     });
@@ -307,7 +309,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >
@@ -326,7 +328,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >
@@ -399,7 +401,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >
@@ -418,7 +420,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >
@@ -491,7 +493,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >
@@ -510,7 +512,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
                                 <button
                                   type="button"
                                   className="btn-slot-mark"
-                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN')}
+                                  onClick={() => handleQuickLogDose(slot.medication_id, 'TAKEN', slot.time_window)}
                                   disabled={logDoseMutation.isPending}
                                   title="Mark this dose as taken on behalf of patient"
                                 >

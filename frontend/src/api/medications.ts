@@ -146,7 +146,7 @@ export const medicationsApi = {
 
   logMedicationDose: (
     medId: number,
-    data: { status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string },
+    data: { status: 'TAKEN' | 'MISSED' | 'SKIPPED'; dose_taken?: string; notes?: string; time_window?: string; schedule_id?: number },
     params?: { patient_user_id?: number }
   ) => {
     const sp = new URLSearchParams();

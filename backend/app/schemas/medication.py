@@ -93,6 +93,8 @@ class MedicationLogCreate(StrictModel):
     status: str = "TAKEN"  # TAKEN | MISSED | SKIPPED
     dose_taken: str | None = None
     notes: str | None = None
+    time_window: str | None = None  # "Morning" | "Afternoon" | "Night"
+    schedule_id: int | None = None
 
 
 class MedicationLogOut(StrictModel):

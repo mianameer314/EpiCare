@@ -222,7 +222,6 @@ async def get_daily_schedule(
 
         # Get logs recorded for this medication today
         taken_logs = med_logs_map.get(med.id, [])
-        # Intelligently match logs to their appropriate time window based on local intake hour
         used_log_ids = set()
         now_dt = datetime.now().astimezone()
         now_hour = now_dt.hour
@@ -231,27 +230,39 @@ async def get_daily_schedule(
             slot_id = f"slot-{med.id}-{slot_key}"
 
             matching_log = None
+            # Pass 1: Explicit window tag in notes
             for log in taken_logs:
                 if log.id in used_log_ids:
                     continue
-                log_dt = log.taken_at
-                if hasattr(log_dt, "tzinfo") and log_dt.tzinfo is not None:
-                    log_local = log_dt.astimezone()
-                    log_hour = log_local.hour
-                elif hasattr(log_dt, "hour"):
-                    log_hour = log_dt.hour
-                else:
-                    log_hour = 12
+                if log.notes and f"[{window_name}]" in log.notes:
+                    matching_log = log
+                    break
 
-                if window_name == "Morning" and (4 <= log_hour < 12):
-                    matching_log = log
-                    break
-                elif window_name == "Afternoon" and (12 <= log_hour < 17):
-                    matching_log = log
-                    break
-                elif window_name == "Night" and (log_hour >= 17 or log_hour < 4):
-                    matching_log = log
-                    break
+            # Pass 2: If no explicit tag, match by natural intake hour without stealing across windows
+            if not matching_log:
+                for log in taken_logs:
+                    if log.id in used_log_ids:
+                        continue
+                    if log.notes and any(f"[{w}]" in log.notes for w in ("Morning", "Afternoon", "Night") if w != window_name):
+                        continue
+                    log_dt = log.taken_at
+                    if hasattr(log_dt, "tzinfo") and log_dt.tzinfo is not None:
+                        log_local = log_dt.astimezone()
+                        log_hour = log_local.hour
+                    elif hasattr(log_dt, "hour"):
+                        log_hour = log_dt.hour
+                    else:
+                        log_hour = 12
+
+                    if window_name == "Morning" and (4 <= log_hour < 12):
+                        matching_log = log
+                        break
+                    elif window_name == "Afternoon" and (12 <= log_hour < 17):
+                        matching_log = log
+                        break
+                    elif window_name == "Night" and (log_hour >= 17 or log_hour < 4):
+                        matching_log = log
+                        break
 
             if matching_log:
                 used_log_ids.add(matching_log.id)
@@ -525,12 +536,17 @@ async def log_medication(
     if not med:
         raise HTTPException(status_code=404, detail="Medication not found")
 
+    notes = log_in.notes or f"Taken: {med.name} {med.dosage}"
+    if log_in.time_window and f"[{log_in.time_window.capitalize()}]" not in notes:
+        notes = f"[{log_in.time_window.capitalize()}] {notes}"
+
     new_log = MedicationLog(
         medication_id=med_id,
         user_id=target_user_id,
+        schedule_id=log_in.schedule_id,
         status=log_in.status,
         dose_taken=log_in.dose_taken or med.dosage,
-        notes=log_in.notes or f"Taken: {med.name} {med.dosage}",
+        notes=notes,
     )
     db.add(new_log)
     await db.commit()

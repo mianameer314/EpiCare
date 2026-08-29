@@ -160,8 +160,8 @@ export function MedicationsPage() {
   });
 
   const logDoseMutation = useMutation({
-    mutationFn: ({ medId }: { medId: number; slotId: string }) =>
-      medicationsApi.logMedicationDose(medId, { status: 'TAKEN' }),
+    mutationFn: ({ medId, timeWindow }: { medId: number; slotId: string; timeWindow?: string }) =>
+      medicationsApi.logMedicationDose(medId, { status: 'TAKEN', time_window: timeWindow }),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['medications'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
@@ -649,7 +649,7 @@ export function MedicationsPage() {
                                   </span>
                                   <button
                                     className="btn btn-outline btn-sm take-dose-btn late-intake-btn"
-                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                     disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                     title="Record late medication intake"
                                   >
@@ -660,7 +660,7 @@ export function MedicationsPage() {
                               ) : (
                                 <button
                                   className="btn btn-primary btn-sm take-dose-btn"
-                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                   disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                 >
                                   <Check size={14} />
@@ -773,7 +773,7 @@ export function MedicationsPage() {
                                   </span>
                                   <button
                                     className="btn btn-outline btn-sm take-dose-btn late-intake-btn"
-                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                     disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                     title="Record late medication intake"
                                   >
@@ -784,7 +784,7 @@ export function MedicationsPage() {
                               ) : (
                                 <button
                                   className="btn btn-primary btn-sm take-dose-btn"
-                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                   disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                 >
                                   <Check size={14} />
@@ -885,7 +885,7 @@ export function MedicationsPage() {
                                   </span>
                                   <button
                                     className="btn btn-outline btn-sm take-dose-btn late-intake-btn"
-                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                    onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                     disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                     title="Record late medication intake"
                                   >
@@ -896,7 +896,7 @@ export function MedicationsPage() {
                               ) : (
                                 <button
                                   className="btn btn-primary btn-sm take-dose-btn"
-                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id })}
+                                  onClick={() => logDoseMutation.mutate({ medId: slot.medication_id, slotId: slot.slot_id, timeWindow: slot.time_window })}
                                   disabled={logDoseMutation.isPending && logDoseMutation.variables?.slotId === slot.slot_id}
                                 >
                                   <Check size={14} />
@@ -1075,11 +1075,12 @@ export function MedicationsPage() {
 
                           const pendingSlot = medSlots.find(s => s.status !== 'TAKEN' && !loggedSlotIds.has(s.slot_id));
                           const targetSlotId = pendingSlot ? pendingSlot.slot_id : `slot-${med.id}-morning`;
+                          const targetTimeWindow = pendingSlot ? pendingSlot.time_window : 'Morning';
 
                           return (
                             <button
                               className="btn btn-primary btn-sm"
-                              onClick={() => logDoseMutation.mutate({ medId: med.id, slotId: targetSlotId })}
+                              onClick={() => logDoseMutation.mutate({ medId: med.id, slotId: targetSlotId, timeWindow: targetTimeWindow })}
                               disabled={logDoseMutation.isPending && logDoseMutation.variables?.medId === med.id}
                               style={{ fontSize: '11px', padding: '4px 10px' }}
                             >
