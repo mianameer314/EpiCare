@@ -282,12 +282,16 @@ async def get_target_patient_for_write(
                 .join(PatientCaretakerNetwork, PatientCaretakerNetwork.patient_id == PatientProfile.id)
                 .where(
                     PatientCaretakerNetwork.caretaker_id == caretaker_profile.id,
-                    PatientCaretakerNetwork.relationship_status == ConnectionStatus.ACTIVE
+                    PatientCaretakerNetwork.relationship_status == ConnectionStatus.ACTIVE,
+                    PatientCaretakerNetwork.can_proxy == True
                 )
             )
             connected_patient_ids = net_res.scalars().all()
             if not connected_patient_ids:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active connected patient found. Connect with a patient in Care Network first.")
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN, 
+                    detail="No active connected patient with proxy write permissions found. Ensure can_proxy is enabled in Care Network."
+                )
             patient_user_id = connected_patient_ids[0]
 
         result = await db.execute(select(PatientProfile).where(PatientProfile.user_id == patient_user_id))
@@ -305,6 +309,12 @@ async def get_target_patient_for_write(
         network = result.scalar_one_or_none()
         if not network:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No active connection to this patient")
+
+        if not network.can_proxy:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, 
+                detail="Caretaker does not have proxy write permissions for this patient. The patient must enable proxy logging in Care Network."
+            )
 
         return patient_user_id
 
@@ -325,34 +335,52 @@ async def get_target_patient_for_prescription(
         return current_user.id
 
     if current_user.role == UserRole.CARETAKER:
-        if patient_user_id:
-            result = await db.execute(
-                select(PatientCaretakerNetwork)
-                .join(CaretakerProfile, CaretakerProfile.id == PatientCaretakerNetwork.caretaker_id)
-                .join(PatientProfile, PatientProfile.id == PatientCaretakerNetwork.patient_id)
+        result = await db.execute(select(CaretakerProfile).where(CaretakerProfile.user_id == current_user.id))
+        caretaker_profile = result.scalar_one_or_none()
+        if not caretaker_profile:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Caretaker profile not found")
+
+        if not patient_user_id:
+            net_res = await db.execute(
+                select(PatientProfile.user_id)
+                .join(PatientCaretakerNetwork, PatientCaretakerNetwork.patient_id == PatientProfile.id)
                 .where(
-                    CaretakerProfile.user_id == current_user.id,
-                    PatientProfile.user_id == patient_user_id,
-                    PatientCaretakerNetwork.relationship_status == ConnectionStatus.ACTIVE
+                    PatientCaretakerNetwork.caretaker_id == caretaker_profile.id,
+                    PatientCaretakerNetwork.relationship_status == ConnectionStatus.ACTIVE,
+                    PatientCaretakerNetwork.can_proxy == True
                 )
             )
-            if not result.scalar_one_or_none():
-                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No active connection to this patient")
-            return patient_user_id
+            connected_patient_ids = net_res.scalars().all()
+            if not connected_patient_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN, 
+                    detail="No active connected patient with proxy write permissions found."
+                )
+            patient_user_id = connected_patient_ids[0]
+
+        result = await db.execute(select(PatientProfile).where(PatientProfile.user_id == patient_user_id))
+        patient_profile = result.scalar_one_or_none()
+        if not patient_profile:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target patient profile not found")
 
         result = await db.execute(
-            select(PatientProfile.user_id)
-            .join(PatientCaretakerNetwork, PatientCaretakerNetwork.patient_id == PatientProfile.id)
-            .join(CaretakerProfile, CaretakerProfile.id == PatientCaretakerNetwork.caretaker_id)
-            .where(
-                CaretakerProfile.user_id == current_user.id,
+            select(PatientCaretakerNetwork).where(
+                PatientCaretakerNetwork.caretaker_id == caretaker_profile.id,
+                PatientCaretakerNetwork.patient_id == patient_profile.id,
                 PatientCaretakerNetwork.relationship_status == ConnectionStatus.ACTIVE
             )
         )
-        connected_patient = result.scalar_one_or_none()
-        if not connected_patient:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active connected patient found")
-        return connected_patient
+        network = result.scalar_one_or_none()
+        if not network:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No active connection to this patient")
+
+        if not network.can_proxy:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, 
+                detail="Caretaker does not have proxy write permissions for this patient. The patient must enable proxy logging in Care Network."
+            )
+
+        return patient_user_id
 
     if current_user.role == UserRole.DOCTOR:
         result = await db.execute(select(DoctorProfile).where(DoctorProfile.user_id == current_user.id))

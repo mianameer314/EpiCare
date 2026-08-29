@@ -33,7 +33,7 @@ export const CaretakerMedicationsView: React.FC<CaretakerMedicationsViewProps> =
   patient,
 }) => {
   const patientUserId = patient.patient?.id;
-  const canProxy = patient.can_proxy !== false;
+  const canProxy = patient.can_proxy ?? false;
   const queryClient = useQueryClient();
   const toast = useToast();
 

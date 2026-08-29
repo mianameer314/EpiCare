@@ -214,3 +214,91 @@ def test_patient_and_caretaker_view_connections(client: TestClient) -> None:
     ct_active_res2 = client.get("/api/v1/connections/caretaker/patients", headers=caretaker_headers)
     assert ct_active_res2.json()["items"][0]["can_proxy"] is True
 
+
+def test_caretaker_can_proxy_authorization_enforcement(client: TestClient):
+    """
+    Security Invariant: A caretaker with an ACTIVE connection but can_proxy=False (Read-Only)
+    MUST be denied (403 Forbidden) from all write/log endpoints.
+    When can_proxy=True, proxy write endpoints MUST be allowed.
+    """
+    ct_data = _create_user(client, "CARETAKER", "proxy_ct_sec")
+    pt_data = _create_user(client, "PATIENT", "proxy_pt_sec")
+    ct_headers = ct_data["headers"]
+    pt_headers = pt_data["headers"]
+
+    # 1. Connect patient & caretaker
+    req_res = client.post("/api/v1/connections/caretakers/request", headers=pt_headers, json={"caretaker_email": "proxy_ct_sec@example.com"})
+    conn_id = req_res.json()["id"]
+    client.post(f"/api/v1/connections/caretakers/approve/{conn_id}", headers=ct_headers)
+
+    # By default, can_proxy is False
+    ct_active_res = client.get("/api/v1/connections/caretaker/patients", headers=ct_headers)
+    assert ct_active_res.json()["items"][0]["can_proxy"] is False
+
+    pt_id = ct_active_res.json()["items"][0]["patient"]["id"]
+
+    # 2. Caretaker CAN read patient data (Read-Only)
+    read_res = client.get(f"/api/v1/seizures/manual?patient_user_id={pt_id}", headers=ct_headers)
+    assert read_res.status_code == 200
+
+    # 3. Caretaker CANNOT write without proxy permission (403 Forbidden)
+    write_res = client.post(
+        f"/api/v1/seizures/manual?patient_user_id={pt_id}",
+        headers=ct_headers,
+        json={
+            "seizure_type": "TONIC_CLONIC",
+            "duration_seconds": 120,
+            "occurred_at": "2026-08-29T12:00:00Z",
+        },
+    )
+    assert write_res.status_code == 403
+    assert "proxy write permissions" in write_res.json()["error"]["message"]
+
+    # 4. Caretaker auto-resolve write without proxy permission is also rejected (403)
+    write_auto_res = client.post(
+        "/api/v1/lifestyle/sleep",
+        headers=ct_headers,
+        json={
+            "date": "2026-08-28",
+            "duration_hours": 7.5,
+            "quality": "GOOD",
+        },
+    )
+    assert write_auto_res.status_code == 403
+
+    # 5. Patient grants proxy permission
+    proxy_res = client.put(f"/api/v1/connections/caretakers/{conn_id}/proxy", headers=pt_headers, json={"can_proxy": True})
+    assert proxy_res.status_code == 200
+
+    # 6. Caretaker CAN now write successfully (201 Created)
+    write_success_res = client.post(
+        f"/api/v1/seizures/manual?patient_user_id={pt_id}",
+        headers=ct_headers,
+        json={
+            "seizure_type": "TONIC_CLONIC",
+            "duration_seconds": 120,
+            "occurred_at": "2026-08-29T12:00:00Z",
+        },
+    )
+    assert write_success_res.status_code == 201
+    assert write_success_res.json()["seizure_type"] == "TONIC_CLONIC"
+
+    # 7. Patient revokes proxy permission
+    revoke_res = client.put(f"/api/v1/connections/caretakers/{conn_id}/proxy", headers=pt_headers, json={"can_proxy": False})
+    assert revoke_res.status_code == 200
+
+    # 8. Caretaker is immediately blocked again (403 Forbidden)
+    write_blocked_again = client.post(
+        f"/api/v1/seizures/manual?patient_user_id={pt_id}",
+        headers=ct_headers,
+        json={
+            "seizure_type": "ABSENCE",
+            "duration_seconds": 60,
+            "occurred_at": "2026-08-29T13:00:00Z",
+        },
+    )
+    assert write_blocked_again.status_code == 403
+    assert "proxy write permissions" in write_blocked_again.json()["error"]["message"]
+
+
+
