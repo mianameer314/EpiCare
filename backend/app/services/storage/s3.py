@@ -48,6 +48,16 @@ class S3StorageProvider(StorageProvider):
         logger.info("stored_s3_file", extra={"bucket": self.bucket, "key": key, "bytes": len(file_bytes)})
         return key
 
+    def save_file(self, file_path_or_obj, key: str) -> str:
+        from pathlib import Path
+        key = key.lstrip("/")
+        if isinstance(file_path_or_obj, (str, Path)):
+            self.client.upload_file(str(file_path_or_obj), self.bucket, key)
+        else:
+            self.client.upload_fileobj(file_path_or_obj, self.bucket, key)
+        logger.info("stored_s3_file_stream", extra={"bucket": self.bucket, "key": key})
+        return key
+
     def delete(self, key: str) -> bool:
         key = key.lstrip("/")
         try:

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Local filesystem storage provider.
 """
 import logging
@@ -30,6 +30,18 @@ class LocalStorageProvider(StorageProvider):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(file_bytes)
         logger.info("stored_file", extra={"key": key, "bytes": len(file_bytes)})
+        return key
+
+    def save_file(self, file_path_or_obj, key: str) -> str:
+        import shutil
+        dest_path = self._resolve(key)
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(file_path_or_obj, (str, Path)):
+            shutil.copyfile(str(file_path_or_obj), str(dest_path))
+        else:
+            with open(dest_path, "wb") as f:
+                shutil.copyfileobj(file_path_or_obj, f, length=1024 * 1024)
+        logger.info("stored_file_stream", extra={"key": key})
         return key
 
     def delete(self, key: str) -> bool:

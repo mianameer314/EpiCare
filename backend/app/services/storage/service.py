@@ -44,12 +44,20 @@ class StorageService:
         return key
 
     def save_eeg(self, file: UploadFile, data: bytes) -> tuple[str, str]:
-        """Save an EEG upload; returns (storage_key, sha256_hash)."""
+        """Save an EEG upload from raw bytes; returns (storage_key, sha256_hash)."""
         filename = sanitize_filename(file.filename or "eeg")
         key = generate_storage_key("eeg", filename)
         self.provider.save(data, key)
         self._pending.append(key)
         return key, sha256_bytes(data)
+
+    def save_eeg_file(self, file_path_or_obj, filename: str, sha256_hash: str) -> tuple[str, str]:
+        """Save an EEG upload directly from disk/stream; returns (storage_key, sha256_hash)."""
+        clean_filename = sanitize_filename(filename or "eeg")
+        key = generate_storage_key("eeg", clean_filename)
+        self.provider.save_file(file_path_or_obj, key)
+        self._pending.append(key)
+        return key, sha256_hash
 
     def save_spectrogram(self, data: bytes, session_id: int) -> str:
         """Save a generated spectrogram image."""

@@ -5,6 +5,8 @@ Validates uploads server-side to prevent disguised or malicious file uploads (Fi
 import hashlib
 import io
 import logging
+import os
+import tempfile
 import uuid
 from pathlib import PurePosixPath
 
@@ -207,9 +209,15 @@ def validate_doctor_bytes(data: bytes, original_filename: str) -> tuple[bytes, s
     return data, filename, detected_mime
 
 
-async def validate_eeg_upload(file: UploadFile) -> bytes:
+async def stream_validate_eeg_to_tempfile(
+    file: UploadFile, max_bytes: int = MAX_EEG_SIZE_BYTES
+) -> tuple[tempfile._TemporaryFileWrapper, str, str, int]:
     """
-    Validate an EEG upload (.edf/.csv) with streaming size limit and EDF header inspection (Findings 10, 11).
+    Stream and validate an EEG upload (.edf/.csv) directly to a temporary disk file
+    without buffering large payloads in memory.
+    
+    Returns:
+        (temp_file, sanitized_filename, sha256_hash, total_bytes)
     """
     filename = sanitize_filename(file.filename or "")
     if not filename:
@@ -227,19 +235,66 @@ async def validate_eeg_upload(file: UploadFile) -> bytes:
             detail=f"File type '{ext}' is not allowed. Allowed: {sorted(ALLOWED_EEG_EXTENSIONS)}",
         )
 
-    # Enforce streaming size limit (Finding 10)
-    data = await read_limited_upload(file, MAX_EEG_SIZE_BYTES)
-    if not data:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file rejected")
+    hasher = hashlib.sha256()
+    total_bytes = 0
+    first_chunk = True
+    chunk_size = 1024 * 1024  # 1 MB chunk
 
-    # Magic byte check for EDF files
-    if ext == ".edf":
-        # Standard EDF header starts with 8 ASCII characters representing version '0       '
-        if not (data.startswith(b"0       ") or data.startswith(b"0")):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid EDF file header signature.",
-            )
+    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
+    try:
+        while True:
+            chunk = await file.read(chunk_size)
+            if not chunk:
+                break
+            
+            if first_chunk:
+                # Magic byte check for EDF files
+                if ext == ".edf":
+                    if not (chunk.startswith(b"0       ") or chunk.startswith(b"0")):
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Invalid EDF file header signature.",
+                        )
+                first_chunk = False
 
-    logger.info("eeg_upload_validated", extra={"file_name": filename, "size_bytes": len(data)})
-    return data
+            total_bytes += len(chunk)
+            if total_bytes > max_bytes:
+                limit_mb = max_bytes // (1024 * 1024)
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"File size exceeds the {limit_mb} MB limit.",
+                )
+
+            hasher.update(chunk)
+            temp_file.write(chunk)
+
+        if total_bytes == 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file rejected")
+
+        temp_file.flush()
+        temp_file.seek(0)
+    except Exception:
+        temp_file.close()
+        if os.path.exists(temp_file.name):
+            os.unlink(temp_file.name)
+        raise
+
+    file_hash = hasher.hexdigest()
+    logger.info("eeg_upload_stream_validated", extra={"file_name": filename, "size_bytes": total_bytes})
+    return temp_file, filename, file_hash, total_bytes
+
+
+async def validate_eeg_upload(file: UploadFile) -> bytes:
+    """
+    Validate an EEG upload (.edf/.csv) with streaming size limit and EDF header inspection (Findings 10, 11).
+    Legacy in-memory helper for unit tests and small EEG payloads.
+    """
+    temp_file, filename, file_hash, total_bytes = await stream_validate_eeg_to_tempfile(file, MAX_EEG_SIZE_BYTES)
+    try:
+        with open(temp_file.name, "rb") as f:
+            data = f.read()
+        return data
+    finally:
+        temp_file.close()
+        if os.path.exists(temp_file.name):
+            os.unlink(temp_file.name)

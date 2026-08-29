@@ -1,4 +1,4 @@
-﻿"""
+"""
 Abstract base class for storage providers.
 
 Business logic and route handlers interact ONLY through this contract so the
@@ -13,6 +13,10 @@ class StorageProvider(ABC):
     @abstractmethod
     def save(self, file_bytes: bytes, key: str) -> str:
         """Persist raw bytes at key. Returns the storage key."""
+
+    @abstractmethod
+    def save_file(self, file_path_or_obj, key: str) -> str:
+        """Persist a file from disk path or file-like stream at key. Returns the storage key."""
 
     @abstractmethod
     def delete(self, key: str) -> bool:

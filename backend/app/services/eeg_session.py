@@ -9,6 +9,7 @@ Status transitions (EegSessionStatus):
 """
 import asyncio
 import logging
+import os
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,7 +32,7 @@ from app.services import eeg_reader, eeg_validation
 from app.services.vlm_report import generate_vlm_report
 from app.services.eeg_preprocessing import preprocess_eeg
 from app.services.storage.service import StorageService, get_storage_service
-from app.services.storage.validator import get_extension, validate_eeg_upload
+from app.services.storage.validator import get_extension, stream_validate_eeg_to_tempfile
 
 logger = logging.getLogger(__name__)
 
@@ -206,18 +207,24 @@ async def create_upload_session(
     """
     Validate + persist an uploaded EEG file and create a session row.
 
-    The file is written to storage and the DB row is committed together;
+    The file is streamed directly to storage and the DB row is committed together;
     if the DB commit fails, the pending upload is rolled back from disk.
     """
     user_id = _coerce_user_id(user)
     storage = storage or get_storage_service()
-    data = await validate_eeg_upload(file)
-
-    filename = file.filename or "eeg"
+    
+    temp_file, filename, file_hash, file_size = await stream_validate_eeg_to_tempfile(file)
     extension = get_extension(filename)
     try:
-        from starlette.concurrency import run_in_threadpool
-        storage_key, file_hash = await run_in_threadpool(storage.save_eeg, file, data)
+        try:
+            from starlette.concurrency import run_in_threadpool
+            storage_key, _ = await run_in_threadpool(
+                storage.save_eeg_file, temp_file.name, filename, file_hash
+            )
+        finally:
+            temp_file.close()
+            if os.path.exists(temp_file.name):
+                os.unlink(temp_file.name)
     except Exception as exc:
         logger.error("eeg_upload_save_failed: %s", exc)
         raise error_response(
@@ -230,7 +237,7 @@ async def create_upload_session(
         user_id=user_id,
         original_filename=filename,
         stored_path=storage_key,
-        file_size_bytes=len(data),
+        file_size_bytes=file_size,
         file_hash=file_hash,
         status=EegSessionStatus.UPLOADED.value,
         uploaded_by_user_id=uploaded_by_user_id or user_id,
@@ -251,7 +258,7 @@ async def create_upload_session(
         extra={
             "session_id": session.id,
             "user_id": user_id,
-            "bytes": len(data),
+            "bytes": file_size,
             "format": extension,
         },
     )
