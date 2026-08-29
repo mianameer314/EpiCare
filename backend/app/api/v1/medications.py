@@ -181,29 +181,44 @@ async def get_daily_schedule(
             else "Self-Reported"
         )
 
-        # Determine scheduled slots based on frequency or specific schedules
+        # Determine scheduled slots based on actual database schedules or frequency fallback
         dosing_windows = []
-        if "bid" in freq_lower or "twice" in freq_lower or "morning and night" in freq_lower:
-            dosing_windows = [
-                ("Morning", "08:00 AM", "morning"),
-                ("Night", "08:00 PM", "night"),
-            ]
-        elif "tid" in freq_lower or "three" in freq_lower:
-            dosing_windows = [
-                ("Morning", "08:00 AM", "morning"),
-                ("Afternoon", "02:00 PM", "afternoon"),
-                ("Night", "08:00 PM", "night"),
-            ]
-        elif "night" in freq_lower or "bedtime" in freq_lower:
-            dosing_windows = [("Night", "08:00 PM", "night")]
-        elif "morning" in freq_lower:
-            dosing_windows = [("Morning", "08:00 AM", "morning")]
-        else:
-            # Default to Morning & Night for standard AED regimens
-            dosing_windows = [
-                ("Morning", "08:00 AM", "morning"),
-                ("Night", "08:00 PM", "night"),
-            ]
+        if med.schedules:
+            today_weekday = date.today().weekday()
+            for s in sorted(med.schedules, key=lambda s: s.scheduled_time):
+                if s.days_of_week and isinstance(s.days_of_week, list):
+                    if today_weekday not in s.days_of_week and str(today_weekday) not in s.days_of_week:
+                        continue
+                t_str = s.scheduled_time.strftime("%I:%M %p")
+                h = s.scheduled_time.hour
+                if h < 12:
+                    window_name = "Morning"
+                    slot_key = "morning"
+                elif h < 17:
+                    window_name = "Afternoon"
+                    slot_key = "afternoon"
+                else:
+                    window_name = "Night"
+                    slot_key = "night"
+                dosing_windows.append((window_name, t_str, slot_key))
+
+        if not dosing_windows:
+            if "bid" in freq_lower or "twice" in freq_lower or "morning and night" in freq_lower or "2 times" in freq_lower:
+                dosing_windows = [
+                    ("Morning", "08:00 AM", "morning"),
+                    ("Night", "08:00 PM", "night"),
+                ]
+            elif "tid" in freq_lower or "three" in freq_lower or "3 times" in freq_lower:
+                dosing_windows = [
+                    ("Morning", "08:00 AM", "morning"),
+                    ("Afternoon", "02:00 PM", "afternoon"),
+                    ("Night", "08:00 PM", "night"),
+                ]
+            elif "night" in freq_lower or "bedtime" in freq_lower or "evening" in freq_lower or "hs" in freq_lower:
+                dosing_windows = [("Night", "08:00 PM", "night")]
+            else:
+                # Default to once daily (Morning 08:00 AM) — matching create_medication default
+                dosing_windows = [("Morning", "08:00 AM", "morning")]
 
         # Get logs recorded for this medication today
         taken_logs = med_logs_map.get(med.id, [])
