@@ -9,6 +9,7 @@ asyncpg
 sqlalchemy
 psycopg2-binary
 alembic
+aiosqlite
 
 # ---------- Validation / Config ----------
 pydantic[email]

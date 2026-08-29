@@ -27,6 +27,21 @@ jobs:
   test-and-validate:
     name: 🐍 Python Compile & Test Check
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: epicare
+          POSTGRES_PASSWORD: epicare
+          POSTGRES_DB: epicare_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     defaults:
       run:
         working-directory: ./backend
@@ -53,9 +68,11 @@ jobs:
 
       - name: 🧪 Run Pytest Test Suite
         env:
-          DATABASE_URL: "sqlite+aiosqlite:///./test.db"
-          TEST_DATABASE_URL: "sqlite+aiosqlite:///./test.db"
+          DATABASE_URL: "postgresql+asyncpg://epicare:epicare@localhost:5432/epicare_test"
+          TEST_DATABASE_URL: "postgresql+asyncpg://epicare:epicare@localhost:5432/epicare_test"
           JWT_SECRET: "ci-cd-epicare-test-secret-key-32-chars-long"
           MODEL_ROOT: "../models/seizure_detector"
+          SCHEDULER_ENABLED: "false"
+          APP_ENV: "test"
         run: |
           pytest -v --tb=short
