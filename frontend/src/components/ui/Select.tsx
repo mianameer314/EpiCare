@@ -62,8 +62,8 @@ export function Select({ id, name: _name, label, value, options, onChange, error
           }
         }}
       >
-        <span>{selectedOption?.label || 'Select...'}</span>
-        <motion.div animate={{ rotate: isOpen ? 180 : 0 }}>
+        <span className="custom-select-value">{selectedOption?.label || 'Select...'}</span>
+        <motion.div className="custom-select-chevron" animate={{ rotate: isOpen ? 180 : 0 }}>
           <ChevronDown size={18} />
         </motion.div>
       </div>
