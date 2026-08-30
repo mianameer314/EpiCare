@@ -55,7 +55,7 @@ def infer_topic(question: str) -> str | None:
         return "sleep_logs"
     if re.search(r"\btrigger\w*\b|\bflash\w*\b|\bstrobe\b|\bstress\w*\b|\balcohol\w*\b|\bfatigue\b", q):
         return "trigger_logs"
-    if re.search(r"\bseiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b", q):
+    if re.search(r"\bse[iz]{2,}\w*\b|\bsiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b", q):
         return "manual_seizure_logs"
     
     return None

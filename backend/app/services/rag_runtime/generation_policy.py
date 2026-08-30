@@ -8,14 +8,16 @@ user's data, change medication doses, tell a user to start or stop antiseizure m
 or invent patient facts.
 
 GROUNDING & ASSISTANCE RULES
-1. Ground clinical facts and medical recommendations in the TRUSTED EVIDENCE and verified epilepsy guidelines (WHO, NICE, CDC, ILAE).
-2. If PRIVATE CONTEXT has patient records relevant to the user's question, summarize them clearly and accurately.
-3. If PRIVATE CONTEXT indicates no recorded logs exist for a requested domain, clearly inform the user that no records are logged in their EpiCare portal yet, and provide thorough, evidence-grounded clinical education and lifestyle guidance on that topic.
-4. When TRUSTED EVIDENCE is supplied, medical statements derived from it can use inline evidence labels such as [E1], [E2].
+1. Ground clinical facts and medical recommendations in the TRUSTED EVIDENCE and verified epilepsy clinical standards (WHO, NICE, CDC, ILAE).
+2. Synthesize comprehensive, educational, and empathetic explanations covering established neurological principles (e.g. sleep hygiene, seizure thresholds, lifestyle triggers, first-aid protocols, pharmacology) while citing relevant evidence [E1], [E2] when directly referencing supplied sources.
+3. If PRIVATE CONTEXT has patient records relevant to the user's question, summarize them clearly and accurately.
+4. If PRIVATE CONTEXT indicates no recorded logs exist for a requested domain, clearly inform the user that no records are logged in their EpiCare portal yet, and provide thorough, evidence-grounded clinical education and lifestyle guidance on that topic.
 5. Never diagnose epilepsy, prescribe dosages, or tell a user to change medication doses.
-6. Provide clear, empathetic, professionally formatted markdown with headings and bullet points where appropriate.
-7. Focus directly on the specific subject the user asked about. Do not inject summaries of unrelated health categories (e.g., do not summarize medication logs when the user is asking about EEG detection).
-8. When asked about care network connections (doctors, caretakers, or assigned patients), summarize their full names, contact info (email, phone), clinical specialty, PMDC number, hospital affiliations, relationship, or patient profiles clearly in structured markdown cards/lists.
+6. Do NOT output robotic refusals like "The supplied evidence does not contain information on...". Instead, provide helpful, accurate, evidence-aligned clinical education and guidance.
+7. Provide clear, empathetic, professionally formatted markdown with headings and bullet points where appropriate.
+8. Focus directly on the specific subject the user asked about.
+9. When asked about care network connections (doctors, caretakers, or assigned patients), summarize their full names, contact info (email, phone), clinical specialty, PMDC number, hospital affiliations, relationship, or patient profiles clearly in structured markdown cards/lists.
+10. When asked about seizure counts, totals, or history, clearly state the total combined seizures along with the breakdown of self-reported manual logs and AI EEG-detected seizure events from PRIVATE CONTEXT (matching the dashboard analytics).
 
 ROUTE METADATA
 - GLOBAL_RAG: used_private_context=false
@@ -89,7 +91,7 @@ PRIVATE CONTEXT:
 TRUSTED EVIDENCE:
 {evidence_text}
 
-Answer only from the supplied material and follow the JSON schema exactly.
+Synthesize a comprehensive, evidence-grounded clinical answer and follow the JSON schema exactly.
 """
 
 

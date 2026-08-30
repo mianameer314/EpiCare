@@ -65,6 +65,7 @@ PRIVATE_PATTERNS = [
     r"\bmy record\b",
     r"\bmy medications?\b",
     r"\bmy seizures?\b",
+    r"\bmy se[iz]{2,}\w*\b",
     r"\bmy reports?\b",
     r"\bmy eeg\b",
     r"\bmy sleep\b",

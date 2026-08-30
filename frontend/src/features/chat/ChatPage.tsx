@@ -349,7 +349,7 @@ export function ChatPage() {
   const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([initialWelcomeMessage]);
   const [input, setInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const [typingSessionId, setTypingSessionId] = useState<number | 'new' | null>(null);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   // On small screens the sessions drawer starts closed (it would otherwise
   // cover the whole chat); the "Discussions" button reopens it.
@@ -361,6 +361,11 @@ export function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const activeSessionIdRef = useRef<number | null>(activeSessionId);
+
+  const isTyping =
+    typingSessionId !== null &&
+    ((typingSessionId === 'new' && activeSessionId === null) ||
+      typingSessionId === activeSessionId);
 
   useEffect(() => {
     activeSessionIdRef.current = activeSessionId;
@@ -475,10 +480,12 @@ export function ChatPage() {
     createdAt?: string,
     targetSessionId?: number | null,
   ) => {
-    // Only stream if the user is still on the session where this reply belongs
+    // If the user has switched away to another session, do NOT pollute the current view!
     if (
-      activeSessionIdRef.current !== targetSessionId &&
-      !(targetSessionId === null && activeSessionIdRef.current === null)
+      targetSessionId !== undefined &&
+      targetSessionId !== null &&
+      activeSessionIdRef.current !== null &&
+      activeSessionIdRef.current !== targetSessionId
     ) {
       return;
     }
@@ -499,10 +506,12 @@ export function ChatPage() {
     setMessages((prev) => [...prev, initialMsg]);
 
     const timer = setInterval(() => {
-      // If user switches away during typewriter effect, cancel and don't write to wrong session
+      // If user deliberately switched to another conversation during streaming, cancel
       if (
-        activeSessionIdRef.current !== targetSessionId &&
-        !(targetSessionId === null && activeSessionIdRef.current === null)
+        targetSessionId !== undefined &&
+        targetSessionId !== null &&
+        activeSessionIdRef.current !== null &&
+        activeSessionIdRef.current !== targetSessionId
       ) {
         clearInterval(timer);
         return;
@@ -526,14 +535,15 @@ export function ChatPage() {
           )
         );
       }
-    }, 20);
+    }, 15);
   };
 
   const handleSend = async (textToSend?: string, topic?: string) => {
     const text = (textToSend || input).trim();
-    if (!text || isTyping) return;
+    if (!text || typingSessionId !== null) return;
 
     const sessionAtSend = activeSessionId; // null if new discussion, or session ID number
+    const currentTypingTarget = sessionAtSend ?? 'new';
 
     const tempUserMsg: Message = {
       id: String(Date.now()),
@@ -545,49 +555,53 @@ export function ChatPage() {
 
     setMessages((prev) => [...prev, tempUserMsg]);
     if (!textToSend) setInput('');
-    setIsTyping(true);
+    setTypingSessionId(currentTypingTarget);
 
     try {
       const res = await chatApi.sendMessage(text, sessionAtSend || undefined);
-      setIsTyping(false);
+      setTypingSessionId(null);
 
-      // Check if user is still on the same session where they typed the question
-      const isStillOnSameSession =
+      const finalSessionId = res.session_id;
+
+      // Check if user is still viewing this exact conversation
+      const isUserStillViewingThisSession =
         (sessionAtSend === null && activeSessionIdRef.current === null) ||
         (sessionAtSend !== null && activeSessionIdRef.current === sessionAtSend);
 
-      if (isStillOnSameSession) {
-        const aiMsgId = String(res.id || Date.now() + 1);
-        streamAiResponse(aiMsgId, res.content, res.sources || undefined, res.created_at, sessionAtSend);
-
-        if (!sessionAtSend && res.session_id) {
-          setActiveSessionId(res.session_id);
-          fetchSessions();
-        } else {
-          // Optimistically update active session preview and bump it to top without full refetch
-          setSessions((prev) => {
-            const target = prev.find((s) => s.id === res.session_id);
-            if (!target) return prev;
-            const updated = {
-              ...target,
-              last_message: res.content,
-              message_count: (target.message_count || 0) + 2,
-              updated_at: res.created_at || new Date().toISOString(),
-            };
-            return [updated, ...prev.filter((s) => s.id !== res.session_id)];
-          });
+      // Update active session ID if this was a new session
+      if (!sessionAtSend && finalSessionId) {
+        if (isUserStillViewingThisSession) {
+          setActiveSessionId(finalSessionId);
+          activeSessionIdRef.current = finalSessionId;
         }
-      } else {
-        // User switched conversations while AI was generating: refresh sidebar quietly
         fetchSessions();
+      } else if (finalSessionId) {
+        // Optimistically update active session preview and bump it to top without full refetch
+        setSessions((prev) => {
+          const target = prev.find((s) => s.id === finalSessionId);
+          if (!target) return prev;
+          const updated = {
+            ...target,
+            last_message: res.content,
+            message_count: (target.message_count || 0) + 2,
+            updated_at: res.created_at || new Date().toISOString(),
+          };
+          return [updated, ...prev.filter((s) => s.id !== finalSessionId)];
+        });
+      }
+
+      // ONLY stream or append messages if the user is currently viewing this exact conversation!
+      if (isUserStillViewingThisSession) {
+        const aiMsgId = String(res.id || Date.now() + 1);
+        streamAiResponse(aiMsgId, res.content, res.sources || undefined, res.created_at, finalSessionId);
       }
     } catch {
-      setIsTyping(false);
-      const isStillOnSameSession =
+      setTypingSessionId(null);
+      const isUserStillViewingThisSession =
         (sessionAtSend === null && activeSessionIdRef.current === null) ||
         (sessionAtSend !== null && activeSessionIdRef.current === sessionAtSend);
 
-      if (isStillOnSameSession) {
+      if (isUserStillViewingThisSession) {
         let fallbackText =
           "### 🛡️ Clinical Assistant Guidance\n\n" +
           "Maintaining regular antiepileptic medication schedules, getting consistent restorative sleep, and avoiding individualized triggers are fundamental to stabilizing the seizure threshold.\n\n" +
@@ -608,7 +622,7 @@ export function ChatPage() {
         }
 
         const fallbackId = String(Date.now() + 1);
-        streamAiResponse(fallbackId, fallbackText, undefined, undefined, sessionAtSend);
+        streamAiResponse(fallbackId, fallbackText, undefined, undefined, activeSessionIdRef.current);
       }
     }
   };

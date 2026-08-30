@@ -90,8 +90,8 @@ def infer_private_domain(question: str) -> str:
     if re.search(r"\btrigger\w*\b|\bflash\w*\b|\bstrobe\b|\bstress\w*\b|\balcohol\w*\b|\bfatigue\b|\bsensor\w*\b|\bfactor\w*\b", q):
         return "trigger_logs"
 
-    # Seizure logs domain (manual seizure entries, seizure history)
-    if re.search(r"\bseiz\w*\b|\bsiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b|\bpost[- ]ictal\b|\bhow many seizures\b", q):
+    # Seizure logs domain (manual seizure entries, seizure history, totals, typos like 'seziures', 'sezures', 'siezures', etc.)
+    if re.search(r"\bse[iz]{2,}\w*\b|\bsiz\w*\b|\bfit\b|\bfits\b|\bconvuls\w*\b|\bepisode\w*\b|\baura\w*\b|\bpost[- ]ictal\b|\bhow many seizures\b|\bseizure count\b|\btotal seizures\b|\bseizure total\b", q):
         return "manual_seizure_logs"
 
     # Profile domain
@@ -378,25 +378,61 @@ class ReadOnlyPrivateContextAdapter:
             "records":rows,
         }
 
-    async def manual_seizure_logs(self, user_id: int, days: int = 90) -> dict:
-        since = datetime.now(timezone.utc) - timedelta(days=int(days))
-        rows = await self._fetch_all(
+    async def manual_seizure_logs(self, user_id: int, days: int = 365) -> dict:
+        uid = int(user_id)
+        # 1. Fetch manual self-reported seizure logs
+        manual_rows = await self._fetch_all(
             """
             SELECT
-                id,occurred_at,duration_seconds,seizure_type,
-                auras_felt,post_ictal_symptoms,notes
+                id, occurred_at, duration_seconds, seizure_type,
+                auras_felt, post_ictal_symptoms, notes
             FROM manual_seizure_logs
-            WHERE user_id=:uid AND occurred_at>=:since
+            WHERE user_id=:uid
             ORDER BY occurred_at DESC
             LIMIT :limit
             """,
-            {"uid":int(user_id),"since":since,"limit":self.max_rows},
+            {"uid": uid, "limit": self.max_rows},
         )
+
+        # 2. Fetch AI EEG-detected seizure events
+        eeg_rows = await self._fetch_all(
+            """
+            SELECT
+                p.id AS prediction_id,
+                p.session_id,
+                p.confidence,
+                p.positive_windows,
+                p.total_windows,
+                p.created_at AS detected_at,
+                es.original_filename,
+                es.status
+            FROM predictions p
+            JOIN eeg_sessions es ON es.id = p.session_id
+            WHERE es.user_id = :uid AND p.predicted_class = 'seizure'
+            ORDER BY p.created_at DESC
+            LIMIT :limit
+            """,
+            {"uid": uid, "limit": self.max_rows},
+        )
+
+        manual_count = len(manual_rows)
+        eeg_count = len(eeg_rows)
+        total_count = manual_count + eeg_count
+        has_data = total_count > 0
+
         return {
-            "requested_domain":"manual_seizure_logs",
-            "data_status":"available" if rows else "missing_data",
-            "records":rows,
-            "count":len(rows),
+            "requested_domain": "manual_seizure_logs",
+            "data_status": "available" if has_data else "missing_data",
+            "total_combined_seizures": total_count,
+            "manual_self_reported_seizures_count": manual_count,
+            "ai_eeg_detected_seizures_count": eeg_count,
+            "records": manual_rows,
+            "manual_seizure_logs": manual_rows,
+            "eeg_detected_seizure_events": eeg_rows,
+            "summary": (
+                f"Patient has a total of {total_count} recorded seizure events: "
+                f"{manual_count} self-reported manual logs and {eeg_count} AI EEG-detected seizure events."
+            ),
         }
 
     async def clinical_documents(self, user_id: int) -> dict:

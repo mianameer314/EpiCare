@@ -238,16 +238,16 @@ class EpiCareRAGRuntime:
             )
 
         # Auto-detect Groq API keys and route to high-speed model
-        if api_key.startswith("gsk_"):
+        if api_key.startswith("gsk_") or "groq.com" in base_url:
             if not getattr(settings, "RAG_LLM_BASE_URL", "") or "openai.com" in base_url:
                 base_url = "https://api.groq.com/openai/v1"
             model = (
                 getattr(settings, "RAG_LLM_MODEL", "")
                 or getattr(settings, "LLM_MODEL", "")
-                or "openai/gpt-oss-20b"
+                or "llama-3.3-70b-versatile"
             )
-            if model == "gpt-4o-mini" or model == "llama-3.3-70b-versatile" or model == "openai/gpt-oss-120b":
-                model = "openai/gpt-oss-20b"
+            if model.startswith("openai/") or model in ["gpt-4o-mini", "gpt-4o"]:
+                model = "llama-3.3-70b-versatile"
 
         self._llm = OpenAICompatibleChatClient(
             base_url=base_url,
@@ -546,7 +546,19 @@ class EpiCareRAGRuntime:
         except Exception as exc:
             logger.error(f"[RAG] LLM runtime invocation error: {exc}")
 
-        # Fallback to high-quality clinical guideline synthesis with trusted sources
+        # Fallback to private context summary if available, else clinical guideline synthesis
+        if private_context and private_context.get("data_status") == "available":
+            summary = private_context.get("summary") or ""
+            fallback_ans = f"### 📊 Your Recorded Health Summary\n\n{summary}\n\n*Review your dedicated dashboard sections in EpiCare for complete historical details.*"
+            return {
+                "answer": fallback_ans,
+                "sources": [],
+                "route": route,
+                "safety_state": safety_state,
+                "abstain": False,
+                "response_mode": "private_context_fallback",
+            }
+
         from app.services.chat import generate_clinical_knowledge_response
         fallback_ans = generate_clinical_knowledge_response(effective_question)
         is_clarification_fb = _is_clarification_or_non_evidence(fallback_ans)
