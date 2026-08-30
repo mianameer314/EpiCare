@@ -244,10 +244,10 @@ class EpiCareRAGRuntime:
             model = (
                 getattr(settings, "RAG_LLM_MODEL", "")
                 or getattr(settings, "LLM_MODEL", "")
-                or "llama-3.3-70b-versatile"
+                or "openai/gpt-oss-20b"
             )
-            if model.startswith("openai/") or model in ["gpt-4o-mini", "gpt-4o"]:
-                model = "llama-3.3-70b-versatile"
+            if model in ["gpt-4o-mini", "gpt-4o"]:
+                model = "openai/gpt-oss-20b"
 
         self._llm = OpenAICompatibleChatClient(
             base_url=base_url,
