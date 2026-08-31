@@ -259,7 +259,13 @@ async def get_sos_events(
     end_date: date | None = None,
     status: str | None = None
 ):
-    query = select(SosEvent).options(selectinload(SosEvent.deliveries)).where(SosEvent.user_id == target_user_id)
+    query = (
+        select(SosEvent)
+        .options(
+            selectinload(SosEvent.deliveries).selectinload(SosDelivery.contact)
+        )
+        .where(SosEvent.user_id == target_user_id)
+    )
     
     if start_date:
         query = query.where(SosEvent.triggered_at >= datetime.combine(start_date, time.min))

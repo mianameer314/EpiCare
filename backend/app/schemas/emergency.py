@@ -73,12 +73,12 @@ class SosTriggerRequest(StrictModel):
 class SosDeliveryOut(StrictModel):
     """Per-contact SMS delivery state."""
 
-    contact_name: str
-    phone_number: str
+    contact_name: str = "Emergency Contact"
+    phone_number: str = ""
     delivery_status: str
     error_message: str | None = None
 
-    model_config = {"from_attributes": True, "strict": True}
+    model_config = {"from_attributes": True, "strict": False}
 
 
 class SosEventOut(StrictModel):

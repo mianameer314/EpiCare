@@ -73,3 +73,12 @@ class SosDelivery(Base):
     )
 
     sos_event: Mapped["SosEvent"] = orm_relationship(back_populates="deliveries")
+    contact: Mapped["EmergencyContact | None"] = orm_relationship()
+
+    @property
+    def contact_name(self) -> str:
+        return self.contact.name if self.contact else "Emergency Contact"
+
+    @property
+    def phone_number(self) -> str:
+        return self.contact.phone_number if self.contact else ""

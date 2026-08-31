@@ -227,14 +227,15 @@ export function EmergencyProtocolOverlay({
               <p>Confirm that the patient is safe and consciousness has been fully regained.</p>
               <div className="confirm-modal-actions">
                 <button
-                  className="btn btn-primary btn-md"
+                  type="button"
+                  className="btn confirm-safe-btn btn-md"
                   onClick={onDeactivate}
-                  style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
                 >
                   Yes, Patient is Safe
                 </button>
                 <button
-                  className="btn btn-outline btn-md"
+                  type="button"
+                  className="btn confirm-keep-btn btn-md"
                   onClick={() => setShowConfirmClose(false)}
                 >
                   Keep Protocol Active

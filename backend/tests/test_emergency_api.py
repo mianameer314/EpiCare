@@ -80,3 +80,13 @@ def test_trigger_sos_event(mock_get_sos_provider, client, auth_headers):
     data = response.json()
     assert "event_id" in data
     assert data["status"] in ["SENDING", "COMPLETED"]
+
+    # Test listing SOS events and serialization of deliveries
+    events_res = client.get("/api/v1/emergency/sos", headers=headers)
+    assert events_res.status_code == 200, events_res.text
+    events_data = events_res.json()
+    assert "items" in events_data
+    assert len(events_data["items"]) >= 1
+    first_item = events_data["items"][0]
+    assert "deliveries" in first_item
+    assert "status" in first_item
