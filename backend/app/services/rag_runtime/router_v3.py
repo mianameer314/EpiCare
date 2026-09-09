@@ -59,6 +59,11 @@ GLOBAL_EXPORT_PATTERNS = [
 
 # Strong first-person/private-record phrasing.
 PRIVATE_PATTERNS = [
+    r"\bhow many seizures\b",
+    r"\btotal seizures\b",
+    r"\bseizure count\b",
+    r"\bseizure history\b",
+    r"\bseizure logs?\b",
     r"\bmy\b",
     r"\bmine\b",
     r"\bin my record\b",
