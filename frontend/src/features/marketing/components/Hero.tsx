@@ -2,6 +2,7 @@
  * Hero — Two-column editorial hero section with skeuomorphic depth,
  * looping cinematic medical video, and tactile floating telemetry cards.
  */
+import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronRight, CheckCircle2, Moon, Pill, Shield, Activity } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -10,6 +11,21 @@ import { media } from '../media';
 
 export function Hero() {
   const reduceMotion = useReducedMotion();
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.defaultMuted = true;
+    vid.muted = true;
+    vid.playsInline = true;
+    const playPromise = vid.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(() => {
+        // Autoplay policy prevented playback, poster will be visible
+      });
+    }
+  }, []);
 
   const fadeUp = (delay: number) =>
     reduceMotion
@@ -81,16 +97,24 @@ export function Hero() {
             {/* Looping Cinematic Neural Video */}
             <div className="mk-hero-image-wrap">
               <video
+                ref={videoRef}
                 className="mk-hero-video"
                 autoPlay
                 loop
                 muted
                 playsInline
+                preload="auto"
+                poster="/eeg-analysis.jpg"
+                src={media.heroMedia.src}
                 aria-label="EpiCare clinical neural telemetry visual"
               >
                 <source src={media.heroMedia.src} type="video/mp4" />
               </video>
               <div className="mk-hero-image-gradient" />
+              <div className="mk-hero-live-pill" aria-hidden="true">
+                <span className="mk-live-indicator-dot" />
+                <span>Live Neural Telemetry</span>
+              </div>
             </div>
 
             {/* Subtle waveform overlay */}
