@@ -64,10 +64,36 @@ async def _prepare_database() -> AsyncGenerator[None, None]:
             tables = [t for t in tables if t.name != "rag_chunks"]
 
         await conn.run_sync(Base.metadata.drop_all, tables)
+
+        if conn.dialect.name == "postgresql":
+            from app.models.enums import ConnectionStatus, UserRole
+            role_values = ", ".join(f"'{r.value}'" for r in UserRole)
+            conn_values = ", ".join(f"'{s.value}'" for s in ConnectionStatus)
+            await conn.execute(text(f"""
+                DO $$ BEGIN
+                    CREATE TYPE user_role_enum AS ENUM ({role_values});
+                EXCEPTION
+                    WHEN duplicate_object THEN null;
+                END $$;
+                DO $$ BEGIN
+                    CREATE TYPE connection_status_enum AS ENUM ({conn_values});
+                EXCEPTION
+                    WHEN duplicate_object THEN null;
+                END $$;
+            """))
+
         await conn.run_sync(Base.metadata.create_all, tables)
     yield
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all, tables)
+        if conn.dialect.name == "postgresql":
+            try:
+                await conn.execute(text("""
+                    DROP TYPE IF EXISTS user_role_enum CASCADE;
+                    DROP TYPE IF EXISTS connection_status_enum CASCADE;
+                """))
+            except Exception:
+                pass
     await test_engine.dispose()
 
 
