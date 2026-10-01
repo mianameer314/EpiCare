@@ -32,7 +32,7 @@ class User(Base):
     profile_photo_path: Mapped[str | None] = mapped_column("profile_photo_url", String(500), nullable=True)
     profile_photo_mime_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     
-    role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role_enum", create_type=False), default=UserRole.PATIENT, nullable=False)
+    role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role_enum"), default=UserRole.PATIENT, nullable=False)
     
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

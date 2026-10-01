@@ -75,6 +75,8 @@ async def _prepare_database() -> AsyncGenerator[None, None]:
                 EXCEPTION
                     WHEN duplicate_object THEN null;
                 END $$;
+            """))
+            await conn.execute(text(f"""
                 DO $$ BEGIN
                     CREATE TYPE connection_status_enum AS ENUM ({conn_values});
                 EXCEPTION
@@ -88,10 +90,11 @@ async def _prepare_database() -> AsyncGenerator[None, None]:
         await conn.run_sync(Base.metadata.drop_all, tables)
         if conn.dialect.name == "postgresql":
             try:
-                await conn.execute(text("""
-                    DROP TYPE IF EXISTS user_role_enum CASCADE;
-                    DROP TYPE IF EXISTS connection_status_enum CASCADE;
-                """))
+                await conn.execute(text("DROP TYPE IF EXISTS user_role_enum CASCADE"))
+            except Exception:
+                pass
+            try:
+                await conn.execute(text("DROP TYPE IF EXISTS connection_status_enum CASCADE"))
             except Exception:
                 pass
     await test_engine.dispose()

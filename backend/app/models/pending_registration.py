@@ -21,7 +21,7 @@ class PendingRegistration(Base):
     phone_number: Mapped[str | None] = mapped_column(String(30), nullable=True)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole, name="user_role_enum", create_type=False),
+        Enum(UserRole, name="user_role_enum"),
         default=UserRole.PATIENT,
         nullable=False,
     )

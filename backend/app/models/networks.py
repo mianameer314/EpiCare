@@ -22,7 +22,7 @@ class PatientDoctorNetwork(Base):
     )
     
     relationship_status: Mapped[ConnectionStatus] = mapped_column(
-        Enum(ConnectionStatus, name="connection_status_enum", create_type=False), 
+        Enum(ConnectionStatus, name="connection_status_enum"), 
         default=ConnectionStatus.PENDING, 
         nullable=False
     )
@@ -50,7 +50,7 @@ class PatientCaretakerNetwork(Base):
     )
     
     relationship_status: Mapped[ConnectionStatus] = mapped_column(
-        Enum(ConnectionStatus, name="connection_status_enum", create_type=False), 
+        Enum(ConnectionStatus, name="connection_status_enum"), 
         default=ConnectionStatus.PENDING, 
         nullable=False
     )
