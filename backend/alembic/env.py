@@ -23,10 +23,19 @@ if config.config_file_name is not None:
 # ---------- Load DATABASE_URL from app settings ----------
 from app.core.config import settings  # noqa: E402
 
-# alembic runs synchronously; swap the async driver for the sync one.
-sync_url = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
-if sync_url.startswith("postgres://"):
-    sync_url = sync_url.replace("postgres://", "postgresql://", 1)
+# alembic runs synchronously; swap the async driver for psycopg2.
+sync_url = settings.DATABASE_URL.strip().strip("'\"") if settings.DATABASE_URL else ""
+if sync_url:
+    for prefix in (
+        "postgresql+asyncpg://",
+        "postgresql+psycopg://",
+        "postgresql+psycopg2://",
+        "postgres://",
+        "postgresql://",
+    ):
+        if sync_url.startswith(prefix):
+            sync_url = "postgresql+psycopg2://" + sync_url[len(prefix):]
+            break
 config.set_main_option("sqlalchemy.url", sync_url)
 
 # ---------- Import all models so Base.metadata sees every table ----------

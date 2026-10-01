@@ -213,18 +213,30 @@ class Settings(BaseSettings):
         # Clean Database URL: ensure async driver for create_async_engine
         if self.DATABASE_URL:
             cleaned_db = self.DATABASE_URL.strip().strip("'\"")
-            if cleaned_db.startswith("postgres://"):
-                cleaned_db = cleaned_db.replace("postgres://", "postgresql+asyncpg://", 1)
-            elif cleaned_db.startswith("postgresql://") and not cleaned_db.startswith("postgresql+asyncpg://"):
-                cleaned_db = cleaned_db.replace("postgresql://", "postgresql+asyncpg://", 1)
+            for prefix in (
+                "postgresql+asyncpg://",
+                "postgresql+psycopg://",
+                "postgresql+psycopg2://",
+                "postgres://",
+                "postgresql://",
+            ):
+                if cleaned_db.startswith(prefix):
+                    cleaned_db = "postgresql+asyncpg://" + cleaned_db[len(prefix):]
+                    break
             self.DATABASE_URL = cleaned_db
 
         if self.TEST_DATABASE_URL:
             cleaned_test = self.TEST_DATABASE_URL.strip().strip("'\"")
-            if cleaned_test.startswith("postgres://"):
-                cleaned_test = cleaned_test.replace("postgres://", "postgresql+asyncpg://", 1)
-            elif cleaned_test.startswith("postgresql://") and not cleaned_test.startswith("postgresql+asyncpg://"):
-                cleaned_test = cleaned_test.replace("postgresql://", "postgresql+asyncpg://", 1)
+            for prefix in (
+                "postgresql+asyncpg://",
+                "postgresql+psycopg://",
+                "postgresql+psycopg2://",
+                "postgres://",
+                "postgresql://",
+            ):
+                if cleaned_test.startswith(prefix):
+                    cleaned_test = "postgresql+asyncpg://" + cleaned_test[len(prefix):]
+                    break
             self.TEST_DATABASE_URL = cleaned_test
 
         return self

@@ -17,10 +17,15 @@ def _to_async_url(url: str) -> str:
     if not url:
         return ""
     cleaned = url.strip().strip("'\"")
-    if cleaned.startswith("postgres://"):
-        return cleaned.replace("postgres://", "postgresql+asyncpg://", 1)
-    if cleaned.startswith("postgresql://") and not cleaned.startswith("postgresql+asyncpg://"):
-        return cleaned.replace("postgresql://", "postgresql+asyncpg://", 1)
+    for prefix in (
+        "postgresql+asyncpg://",
+        "postgresql+psycopg://",
+        "postgresql+psycopg2://",
+        "postgres://",
+        "postgresql://",
+    ):
+        if cleaned.startswith(prefix):
+            return "postgresql+asyncpg://" + cleaned[len(prefix):]
     return cleaned
 
 
