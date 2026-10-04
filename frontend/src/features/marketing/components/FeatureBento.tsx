@@ -132,11 +132,8 @@ function DesktopPinnedStory() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const prefersReducedMotion = useReducedMotion();
 
   useLayoutEffect(() => {
-    if (prefersReducedMotion) return;
-
     const section = sectionRef.current;
     const stage = stageRef.current;
     if (!section || !stage) return;
@@ -235,7 +232,7 @@ function DesktopPinnedStory() {
     }, sectionRef);
 
     return () => ctx.revert();
-  }, [prefersReducedMotion]);
+  }, []);
 
   // Handle both click and hover on 1-6 module steps
   const handleStepJump = (index: number) => {
@@ -369,12 +366,6 @@ function MobileSequentialStory() {
    EXPORT — Responsive Shell
    ════════════════════════════════════════════════ */
 export function FeatureBento() {
-  const prefersReducedMotion = useReducedMotion();
-
-  if (prefersReducedMotion) {
-    return <MobileSequentialStory />;
-  }
-
   return (
     <section id="features" className="sc-features-root">
       {/* Desktop GSAP Pinned Story — Active at 1024px+ */}

@@ -2396,6 +2396,7 @@
   z-index: 1;
   overflow: hidden;
   background: transparent;
+  scroll-margin-top: 100px;
 }
 
 /* Responsive visibility toggles */
