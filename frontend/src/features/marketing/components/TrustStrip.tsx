@@ -3,7 +3,7 @@
  * one-by-one with a distinct staggered sequence.
  */
 import { FileCheck2, LayoutDashboard, TrendingUp, ShieldCheck } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 
 const VALUES = [
   {
@@ -29,10 +29,8 @@ const VALUES = [
 ] as const;
 
 export function TrustStrip() {
-  const reduceMotion = useReducedMotion();
-
   const cardVariants = {
-    hidden: reduceMotion ? {} : { opacity: 0, x: 70, y: 10, scale: 0.92 },
+    hidden: { opacity: 0, x: 70, y: 10, scale: 0.92 },
     visible: (index: number) => ({
       opacity: 1,
       x: 0,
@@ -40,7 +38,7 @@ export function TrustStrip() {
       scale: 1,
       transition: {
         duration: 0.65,
-        delay: reduceMotion ? 0 : 0.2 + index * 0.24,
+        delay: 0.15 + index * 0.22,
         ease: [0.16, 1, 0.3, 1] as const,
       },
     }),

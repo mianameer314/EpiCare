@@ -10,7 +10,7 @@ import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 /* ── Provider ── */
 export function MarketingMotionProvider({ children }: { children: ReactNode }) {
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="never">
       {children}
     </MotionConfig>
   );
