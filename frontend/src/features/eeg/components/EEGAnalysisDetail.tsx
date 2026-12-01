@@ -740,7 +740,7 @@ export function EEGAnalysisDetail({ sessionId, onClose }: EEGAnalysisDetailProps
                         marginTop: '2px',
                       }}
                     >
-                      Model: {prediction.model_version || 'CNN-LSTM-v1'}
+                      Model: {prediction.model_version || '2D SE-Residual CNN'}
                     </div>
                   </div>
 
